@@ -31,6 +31,9 @@ window.inventory = (() => {
   const form = editor.querySelector('form');
   const note = editor.querySelector('.editor-note');
   const error = editor.querySelector('.editor-error');
+  const isbn = form.elements.isbn;
+  const isbnEntry = form.querySelector('#isbn-entry');
+  const manual = form.querySelector('.isbn-manual');
   const bar = library.querySelector('.transfer-bar');
   const back = bar.querySelector('.transfer-back');
   const cancelButton = bar.querySelector('.transfer-cancel');
@@ -47,18 +50,55 @@ window.inventory = (() => {
   }
 
   function showChanges() {
-    note.hidden = searchFields.every(field => form.elements[field].value.trim() === original[field]);
+    note.hidden = !original.id || (isbn.value === (original.isbn || '') &&
+      searchFields.every(field => form.elements[field].value.trim() === original[field]));
     error.textContent = '';
+  }
+
+  function updateISBN() {
+    const digits = isbn.value.replace(/\D/g, '').slice(0, 13);
+    if (digits !== isbn.value) isbn.value = digits;
+    isbn.setCustomValidity(digits.length && digits.length !== 13 ? 'Ingresá los 13 dígitos del ISBN.' : '');
+    isbnEntry.querySelector('.isbn-count').textContent = digits.length + ' / 13';
+  }
+
+  function showISBN(visible) {
+    isbnEntry.hidden = isbn.disabled = !visible;
+    manual.setAttribute('aria-expanded', String(visible));
+    updateISBN();
+  }
+
+  manual.addEventListener('click', () => {
+    showISBN(true);
+    isbn.focus();
+  });
+  isbnEntry.querySelector('.isbn-clear').addEventListener('click', () => {
+    isbn.value = '';
+    showISBN(!!original.id);
+    (original.id ? isbn : manual).focus();
+    showChanges();
+  });
+
+  function add(biblioteca, estante) {
+    edit({ biblioteca, estante });
   }
 
   function edit(book, draft = book) {
     original = book;
+    const creating = !book.id;
+    editor.classList.toggle('creating', creating);
+    editor.querySelector('#editor-title').textContent = creating ? 'Añadir libro' : 'Editar libro';
+    form.querySelector('.editor-save').textContent = creating ? 'Guardar libro' : 'Guardar cambios';
+    form.querySelector('.editor-transfer').hidden = creating;
+    form.querySelector('.isbn-actions').hidden = !creating;
+    isbn.value = draft.isbn || '';
+    showISBN(!creating && !!(book.isbn || draft.isbn));
     const location = bookLocation(book);
     editor.querySelector('#editor-location').textContent = location.biblioteca + ' · ' + location.estante;
     editor.querySelector('.editor-warning').hidden = !catalog.temporary;
     for (const field of searchFields) {
       const input = form.elements[field];
-      input.value = draft[field];
+      input.value = draft[field] || '';
       input.setCustomValidity('');
     }
     showChanges();
@@ -145,7 +185,8 @@ window.inventory = (() => {
     if (moving) endTransfer();
     else editor.close();
     refreshMarkers();
-    showSection(zone, updated.id, moving ? 'Libro transferido' : 'Cambios guardados');
+    const notice = !draft.id ? 'Libro añadido' : moving ? 'Libro transferido' : 'Cambios guardados';
+    showSection(zone, updated.id, notice);
   }
 
   function moveTo(zone) {
@@ -160,12 +201,13 @@ window.inventory = (() => {
 
   form.addEventListener('input', event => {
     event.target.setCustomValidity('');
+    if (event.target === isbn) updateISBN();
     showChanges();
   });
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (saving) return;
-    const draft = { ...original };
+    const draft = { ...original, isbn: isbn.value };
     for (const field of searchFields) {
       const input = form.elements[field];
       draft[field] = input.value.trim();
@@ -175,7 +217,7 @@ window.inventory = (() => {
         return;
       }
     }
-    if (event.submitter?.classList.contains('editor-transfer')) startTransfer(draft);
+    if (original.id && event.submitter?.classList.contains('editor-transfer')) startTransfer(draft);
     else save(draft, selectedZone);
   });
   editor.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
@@ -189,7 +231,7 @@ window.inventory = (() => {
   transferResize.observe(bar);
   catalog.ready.then(refreshMarkers);
 
-  return { edit, updateStep, cancel, moveTo,
+  return { add, edit, updateStep, cancel, moveTo,
     get moving() { return !!pending; },
     get saving() { return saving; }
   };

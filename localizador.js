@@ -11,6 +11,7 @@
   const title = card.querySelector('#locator-title');
   const label = card.querySelector('.section-label');
   const list = card.querySelector('.section-list');
+  const add = card.querySelector('.section-add');
   const summary = card.querySelector('.book-summary');
   const dismiss = card.querySelector('.locator-dismiss');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -184,14 +185,14 @@
       }
       list.append(row);
     }
-    present(zone, shelf, true);
     list.scrollTop = 0;
+    present(zone, shelf, true);
   }
 
   function present(zone, shelf, listing) {
     current = { zone, shelf, listing };
     summary.hidden = listing;
-    label.hidden = list.hidden = !listing;
+    label.hidden = list.hidden = add.hidden = !listing;
     card.classList.toggle('listing', listing);
     dismiss.setAttribute('aria-label', listing ? 'Cerrar lista del estante' : 'Cerrar ficha del libro');
     layer.hidden = false;
@@ -229,6 +230,9 @@
     library.addEventListener(type, onTransform);
   });
   dismiss.addEventListener('click', () => hide(true));
+  add.addEventListener('click', () => {
+    if (current?.listing) window.inventory.add(current.shelf.dataset.library, current.zone.dataset.zone);
+  });
   card.querySelector('.show-section').addEventListener('click', () => showSection(current.zone));
   // Recalcula cuando se gira la pantalla; la línea sigue la transición.
   const resize = new ResizeObserver(() => { if (current) layout(); });

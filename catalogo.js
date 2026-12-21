@@ -153,17 +153,21 @@ const catalog = (() => {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(source, 'readwrite');
       const store = tx.objectStore(source);
-      const previous = store.get(book.id);
       let conflict = false;
-      previous.onsuccess = () => {
-        // No sobrescribir una edición más reciente de otra pestaña.
-        if (previous.result?.revision !== revision) {
-          conflict = true;
-          tx.abort();
-          return;
-        }
-        store.put(book);
-      };
+      if (revision === undefined) {
+        store.add(book);
+      } else {
+        const previous = store.get(book.id);
+        previous.onsuccess = () => {
+          // No sobrescribir una edición más reciente de otra pestaña.
+          if (previous.result?.revision !== revision) {
+            conflict = true;
+            tx.abort();
+            return;
+          }
+          store.put(book);
+        };
+      }
       tx.oncomplete = resolve;
       tx.onabort = () => reject(new Error(conflict
         ? 'Este libro cambió en otra pestaña. Recargá la página antes de volver a editarlo.'
@@ -173,15 +177,25 @@ const catalog = (() => {
 
   async function save(draft) {
     await ready;
-    const index = books.findIndex(book => book.id === draft.id);
-    if (index < 0 || books[index].revision !== draft.revision) {
+    const creating = draft.id === undefined;
+    const index = creating ? books.length : books.findIndex(book => book.id === draft.id);
+    if (!creating && (index < 0 || books[index].revision !== draft.revision)) {
       throw new Error('El libro cambió. Volvé a abrir su ficha.');
     }
     if (!shelfMaps[draft.biblioteca]?.zones.some(zone => zone.id === draft.estante)) {
       throw new Error('Elegí un estante válido.');
     }
-    const updated = { ...books[index], biblioteca: draft.biblioteca, estante: draft.estante,
-      revision: draft.revision + 1 };
+    // Cada ejemplar conserva su identidad incluso si comparte ISBN con otro.
+    const updated = creating
+      ? { id: crypto.randomUUID(), order: (books.at(-1)?.order ?? -1) + 1, revision: 0 }
+      : { ...books[index], revision: draft.revision + 1 };
+    updated.biblioteca = draft.biblioteca;
+    updated.estante = draft.estante;
+    if (draft.isbn && !/^[0-9]{13}$/.test(draft.isbn)) {
+      throw new Error('Ingresá los 13 dígitos del ISBN.');
+    }
+    if (draft.isbn) updated.isbn = draft.isbn;
+    else delete updated.isbn;
     for (const field of searchFields) {
       if (!draft[field]?.trim()) throw new Error('Completá todos los campos.');
       updated[field] = draft[field].trim();

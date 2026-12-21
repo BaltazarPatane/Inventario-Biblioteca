@@ -1,4 +1,5 @@
-// Los cinco ejemplos sólo se cargan al crear la base en este navegador.
+// Catálogo de prueba. Los primeros cinco ejemplares pertenecen a la versión 1.
+// Los títulos, ediciones y ubicaciones son datos de demostración.
 const initialBooks = [
   { id: 'dune', nombre: 'Dune', autor: 'Frank Herbert', genero: 'Ciencia ficción',
     idioma: 'Español', formato: 'Tapa dura', biblioteca: 'principal', estante: 'principal-f5-c2' },
@@ -9,7 +10,67 @@ const initialBooks = [
   { id: 'le-petit-prince', nombre: 'Le Petit Prince', autor: 'Antoine de Saint-Exupéry', genero: 'Literatura infantil',
     idioma: 'Francés', formato: 'Tapa blanda', biblioteca: 'roble', estante: 'roble-2' },
   { id: '1984', nombre: '1984', autor: 'George Orwell', genero: 'Distopía',
-    idioma: 'Español', formato: 'Bolsillo', biblioteca: 'principal', estante: 'principal-f3-c3' }
+    idioma: 'Español', formato: 'Bolsillo', biblioteca: 'principal', estante: 'principal-f3-c3' },
+  { id: "demo-el-aleph", nombre: "El Aleph", autor: "Jorge Luis Borges", genero: "Cuentos",
+    idioma: "Español", formato: "Tapa dura", biblioteca: "flotante", estante: "flotante-i4" },
+  { id: "demo-rayuela", nombre: "Rayuela", autor: "Julio Cortázar", genero: "Novela",
+    idioma: "Español", formato: "Tapa blanda", biblioteca: "principal", estante: "principal-f1-c3" },
+  { id: "demo-cien-anos", nombre: "Cien años de soledad", autor: "Gabriel García Márquez", genero: "Realismo mágico",
+    idioma: "Español", formato: "Bolsillo", biblioteca: "roble", estante: "roble-1" },
+  { id: "demo-cronica", nombre: "Crónica de una muerte anunciada", autor: "Gabriel García Márquez", genero: "Novela",
+    idioma: "Español", formato: "Tapa blanda", biblioteca: "roble", estante: "roble-5" },
+  { id: "demo-lord-rings", nombre: "The Lord of the Rings", autor: "J. R. R. Tolkien", genero: "Fantasía",
+    idioma: "Inglés", formato: "Tapa dura", biblioteca: "flotante", estante: "flotante-i2" },
+  { id: "demo-foundation", nombre: "Foundation", autor: "Isaac Asimov", genero: "Ciencia ficción",
+    idioma: "Inglés", formato: "Tapa blanda", biblioteca: "flotante", estante: "flotante-i2" },
+  { id: "demo-martian", nombre: "The Martian", autor: "Andy Weir", genero: "Ciencia ficción",
+    idioma: "Inglés", formato: "Bolsillo", biblioteca: "principal", estante: "principal-f1-c3" },
+  { id: "demo-brave-new-world", nombre: "Brave New World", autor: "Aldous Huxley", genero: "Distopía",
+    idioma: "Inglés", formato: "Tapa blanda", biblioteca: "principal", estante: "principal-f3-c2" },
+  { id: "demo-fahrenheit", nombre: "Fahrenheit 451", autor: "Ray Bradbury", genero: "Distopía",
+    idioma: "Español", formato: "Bolsillo", biblioteca: "principal", estante: "principal-f2-c2" },
+  { id: "demo-pride-prejudice", nombre: "Pride and Prejudice", autor: "Jane Austen", genero: "Romance",
+    idioma: "Inglés", formato: "Tapa dura", biblioteca: "flotante", estante: "flotante-d3" },
+  { id: "demo-frankenstein", nombre: "Frankenstein", autor: "Mary Shelley", genero: "Terror",
+    idioma: "Inglés", formato: "Tapa blanda", biblioteca: "roble", estante: "roble-2" },
+  { id: "demo-dracula", nombre: "Drácula", autor: "Bram Stoker", genero: "Terror",
+    idioma: "Español", formato: "Tapa dura", biblioteca: "principal", estante: "principal-f4-c1" },
+  { id: "demo-dorian-gray", nombre: "The Picture of Dorian Gray", autor: "Oscar Wilde", genero: "Novela",
+    idioma: "Inglés", formato: "Bolsillo", biblioteca: "roble", estante: "roble-1" },
+  { id: "demo-sombra-viento", nombre: "La sombra del viento", autor: "Carlos Ruiz Zafón", genero: "Misterio",
+    idioma: "Español", formato: "Tapa blanda", biblioteca: "principal", estante: "principal-f5-c2" },
+  { id: "demo-ciudad-perros", nombre: "La ciudad y los perros", autor: "Mario Vargas Llosa", genero: "Novela",
+    idioma: "Español", formato: "Tapa blanda", biblioteca: "principal", estante: "principal-f2-c1" },
+  { id: "demo-tregua", nombre: "La tregua", autor: "Mario Benedetti", genero: "Romance",
+    idioma: "Español", formato: "Bolsillo", biblioteca: "principal", estante: "principal-f3-c2" },
+  { id: "demo-tunel", nombre: "El túnel", autor: "Ernesto Sabato", genero: "Novela psicológica",
+    idioma: "Español", formato: "Tapa dura", biblioteca: "flotante", estante: "flotante-d2" },
+  { id: "demo-pedro-paramo", nombre: "Pedro Páramo", autor: "Juan Rulfo", genero: "Realismo mágico",
+    idioma: "Español", formato: "Tapa blanda", biblioteca: "flotante", estante: "flotante-i3" },
+  { id: "demo-morel", nombre: "La invención de Morel", autor: "Adolfo Bioy Casares", genero: "Ciencia ficción",
+    idioma: "Español", formato: "Bolsillo", biblioteca: "principal", estante: "principal-f1-c2" },
+  { id: "demo-harry-potter-1", nombre: "Harry Potter y la piedra filosofal", autor: "J. K. Rowling", genero: "Fantasía",
+    idioma: "Español", formato: "Tapa dura", biblioteca: "flotante", estante: "flotante-i2" },
+  { id: "demo-ender", nombre: "El juego de Ender", autor: "Orson Scott Card", genero: "Ciencia ficción",
+    idioma: "Español", formato: "Tapa blanda", biblioteca: "flotante", estante: "flotante-i4" },
+  { id: "demo-monte-cristo", nombre: "Le Comte de Monte-Cristo", autor: "Alexandre Dumas", genero: "Aventura",
+    idioma: "Francés", formato: "Tapa dura", biblioteca: "principal", estante: "principal-f5-c3" },
+  { id: "demo-etranger", nombre: "L'Étranger", autor: "Albert Camus", genero: "Novela filosófica",
+    idioma: "Francés", formato: "Bolsillo", biblioteca: "flotante", estante: "flotante-d2" },
+  { id: "demo-miserables", nombre: "Les Misérables", autor: "Victor Hugo", genero: "Novela histórica",
+    idioma: "Francés", formato: "Tapa dura", biblioteca: "principal", estante: "principal-f3-c3" },
+  { id: "demo-nome-rosa", nombre: "Il nome della rosa", autor: "Umberto Eco", genero: "Misterio",
+    idioma: "Italiano", formato: "Tapa blanda", biblioteca: "principal", estante: "principal-f2-c1" },
+  { id: "demo-verwandlung", nombre: "Die Verwandlung", autor: "Franz Kafka", genero: "Novela",
+    idioma: "Alemán", formato: "Bolsillo", biblioteca: "principal", estante: "principal-f3-c2" },
+  { id: "demo-alquimista", nombre: "O Alquimista", autor: "Paulo Coelho", genero: "Ficción",
+    idioma: "Portugués", formato: "Tapa blanda", biblioteca: "principal", estante: "principal-f1-c1" },
+  { id: "demo-brief-history", nombre: "A Brief History of Time", autor: "Stephen Hawking", genero: "Divulgación científica",
+    idioma: "Inglés", formato: "Tapa dura", biblioteca: "roble", estante: "roble-1" },
+  { id: "demo-sapiens", nombre: "Sapiens", autor: "Yuval Noah Harari", genero: "Historia",
+    idioma: "Español", formato: "Tapa blanda", biblioteca: "flotante", estante: "flotante-i2" },
+  { id: "demo-diario-ana-frank", nombre: "Diario de Ana Frank", autor: "Ana Frank", genero: "Diario",
+    idioma: "Español", formato: "Tapa blanda", biblioteca: "flotante", estante: "flotante-d1" }
 ];
 
 const libraryNames = {
@@ -41,10 +102,23 @@ const catalog = (() => {
 
   function load() {
     return new Promise((resolve, reject) => {
-      const request = indexedDB.open('mi-biblioteca', 1);
-      request.onupgradeneeded = () => {
-        const store = request.result.createObjectStore(source, { keyPath: 'id' });
-        initialBooks.forEach((book, order) => store.add({ ...book, order, revision: 0 }));
+      const request = indexedDB.open('mi-biblioteca', 2);
+      request.onupgradeneeded = event => {
+        const store = event.oldVersion === 0
+          ? request.result.createObjectStore(source, { keyPath: 'id' })
+          : request.transaction.objectStore(source);
+        // En bases existentes agregamos sólo los 30 ejemplares nuevos.
+        // Nunca reemplazamos un libro que ya haya sido editado o trasladado.
+        initialBooks.forEach((book, order) => {
+          if (event.oldVersion === 0) {
+            store.add({ ...book, order, revision: 0 });
+          } else if (event.oldVersion < 2 && order >= 5) {
+            const existing = store.get(book.id);
+            existing.onsuccess = () => {
+              if (!existing.result) store.add({ ...book, order, revision: 0 });
+            };
+          }
+        });
       };
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {

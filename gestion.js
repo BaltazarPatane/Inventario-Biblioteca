@@ -50,7 +50,7 @@ window.inventory = (() => {
   }
 
   function showChanges() {
-    note.hidden = !original.id || (isbn.value === (original.isbn || '') &&
+    note.hidden = !original.id || (!reading.changed(original) && isbn.value === (original.isbn || '') &&
       searchFields.every(field => form.elements[field].value.trim() === original[field]));
     error.textContent = '';
   }
@@ -93,6 +93,7 @@ window.inventory = (() => {
     form.querySelector('.isbn-actions').hidden = !creating;
     isbn.value = draft.isbn || '';
     showISBN(!creating && !!(book.isbn || draft.isbn));
+    reading.fill(draft);
     const location = bookLocation(book);
     editor.querySelector('#editor-location').textContent = location.biblioteca + ' · ' + location.estante;
     editor.querySelector('.editor-warning').hidden = !catalog.temporary;
@@ -185,6 +186,10 @@ window.inventory = (() => {
     if (moving) endTransfer();
     else editor.close();
     refreshMarkers();
+    if (!moving && window.bookLocator.isOpen() && !window.bookLocator.isList(zone)) {
+      window.bookLocator.show(updated, zone, shelves[active]);
+      return;
+    }
     const notice = !draft.id ? 'Libro añadido' : moving ? 'Libro transferido' : 'Cambios guardados';
     showSection(zone, updated.id, notice);
   }
@@ -202,12 +207,13 @@ window.inventory = (() => {
   form.addEventListener('input', event => {
     event.target.setCustomValidity('');
     if (event.target === isbn) updateISBN();
+    if (['estadoLectura', 'pagina', 'valoracion'].includes(event.target.name)) reading.update();
     showChanges();
   });
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (saving) return;
-    const draft = { ...original, isbn: isbn.value };
+    const draft = { ...original, isbn: isbn.value, ...reading.values() };
     for (const field of searchFields) {
       const input = form.elements[field];
       draft[field] = input.value.trim();

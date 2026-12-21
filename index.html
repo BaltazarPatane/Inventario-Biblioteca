@@ -8,16 +8,22 @@
     <link rel="icon" href="imagenes/libro.svg" type="image/svg+xml">
     <link rel="preload" href="tipografia/fraunces.woff" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="imagenes/principal.webp" as="image">
-    <link rel="stylesheet" href="estilos.css?v=9">
+    <link rel="stylesheet" href="estilos.css?v=10">
     <script src="estantes.js?v=3" defer></script>
-    <script src="catalogo.js?v=4" defer></script>
+    <script src="catalogo.js?v=5" defer></script>
+    <script src="lectura.js?v=1" defer></script>
     <script src="biblioteca.js?v=6" defer></script>
-    <script src="localizador.js?v=4" defer></script>
-    <script src="busqueda.js?v=3" defer></script>
-    <script src="gestion.js?v=3" defer></script>
+    <script src="localizador.js?v=5" defer></script>
+    <script src="busqueda.js?v=4" defer></script>
+    <script src="gestion.js?v=4" defer></script>
     <script src="camara.js?v=1" defer></script>
   </head>
   <body>
+    <template id="reading-star">
+      <svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2.2 15 8.5 22 9.5 16.9 14.4 18.1 21.4 12 18.1 5.9 21.4 7.1 14.4 2 9.5 9 8.5Z"/>
+      </svg>
+    </template>
     <main class="library" aria-labelledby="collection" aria-roledescription="carrusel">
       <div class="lighting" aria-hidden="true">
         <div class="halo"></div>
@@ -131,6 +137,10 @@
               <div><dt>Idioma</dt><dd data-meta="idioma"></dd></div>
               <div><dt>Formato</dt><dd data-meta="formato"></dd></div>
             </dl>
+            <button type="button" class="reading-summary" aria-haspopup="dialog" aria-controls="book-editor">
+              <span class="reading-details"></span>
+              <svg class="reading-pencil" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 12-12a2.8 2.8 0 0 1 4 4L8 19l-5 1 1-5ZM14 5l4 4M13 21h8"/></svg>
+            </button>
             <div class="locator-location">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.1 7-12a7 7 0 0 0-14 0c0 5.9 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>
               <div><strong class="locator-library"></strong><span class="locator-shelf"></span></div>
@@ -183,6 +193,25 @@
           <label>Género<input name="genero" maxlength="100" required></label>
           <label>Idioma<input name="idioma" maxlength="60" required></label>
           <label>Formato<input name="formato" maxlength="60" required></label>
+        </div>
+        <fieldset class="reading-field">
+          <legend>Estado de lectura</legend>
+          <div class="reading-options">
+            <label><input type="radio" name="estadoLectura" value="sinLeer"><span>Sin leer</span></label>
+            <label><input type="radio" name="estadoLectura" value="leyendo" aria-controls="reading-page"><span>Leyendo</span></label>
+            <label><input type="radio" name="estadoLectura" value="leido" checked><span>Leído</span></label>
+          </div>
+          <label id="reading-page" hidden>Página actual
+            <input name="pagina" type="text" inputmode="numeric" enterkeyhint="done"
+              pattern="[0-9]+" placeholder="Opcional" disabled>
+          </label>
+        </fieldset>
+        <div class="rating-field">
+          <div class="rating-caption">
+            <span id="rating-title">Mi valoración</span>
+            <button type="button" class="rating-clear" aria-label="Quitar valoración" hidden>Quitar</button>
+          </div>
+          <div class="rating-stars" role="radiogroup" aria-labelledby="rating-title"></div>
         </div>
         <p class="editor-note" hidden>Al transferir, los cambios se guardan cuando elegís el estante de destino.</p>
         <p class="editor-warning" hidden>Este navegador bloqueó el almacenamiento local. Los cambios se perderán al recargar.</p>

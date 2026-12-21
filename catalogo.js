@@ -79,6 +79,8 @@ const libraryNames = {
   flotante: 'Estantes flotantes'
 };
 const searchFields = ['nombre', 'autor', 'genero', 'idioma', 'formato'];
+const readingStates = { sinLeer: 'Sin leer', leyendo: 'Leyendo', leido: 'Leído' };
+const defaultReadingState = 'leido';
 
 function normalizeSearch(value) {
   return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -99,6 +101,8 @@ const catalog = (() => {
   let books = [];
   let temporary = false;
   const source = 'libros';
+  // Los libros previos se consideran leídos sin reescribir el inventario.
+  const withDefaults = book => ({ estadoLectura: defaultReadingState, valoracion: 0, ...book });
 
   function load() {
     return new Promise((resolve, reject) => {
@@ -126,7 +130,7 @@ const catalog = (() => {
         db.onversionchange = () => db.close();
         const read = db.transaction(source).objectStore(source).getAll();
         read.onsuccess = () => {
-          books = read.result.sort((a, b) => a.order - b.order);
+          books = read.result.map(withDefaults).sort((a, b) => a.order - b.order);
           resolve();
         };
         read.onerror = () => reject(read.error);
@@ -137,7 +141,7 @@ const catalog = (() => {
   const ready = load().catch(() => {
     // Si el navegador bloquea IndexedDB, dejar explícito el modo temporal.
     temporary = true;
-    books = initialBooks.map((book, order) => ({ ...book, order, revision: 0 }));
+    books = initialBooks.map((book, order) => withDefaults({ ...book, order, revision: 0 }));
   });
 
   function search(query, filter = 'todo') {
@@ -196,6 +200,23 @@ const catalog = (() => {
     }
     if (draft.isbn) updated.isbn = draft.isbn;
     else delete updated.isbn;
+    // Los ejemplares anteriores siguen siendo válidos sin migrar la base.
+    updated.estadoLectura = draft.estadoLectura ?? defaultReadingState;
+    updated.valoracion = draft.valoracion ?? 0;
+    if (!Object.hasOwn(readingStates, updated.estadoLectura)) {
+      throw new Error('Elegí un estado de lectura.');
+    }
+    if (!Number.isInteger(updated.valoracion) || updated.valoracion < 0 || updated.valoracion > 5) {
+      throw new Error('La valoración debe ser de 1 a 5 estrellas o quedar sin asignar.');
+    }
+    if (updated.estadoLectura === 'leyendo' && draft.pagina != null) {
+      if (!Number.isSafeInteger(draft.pagina) || draft.pagina < 1) {
+        throw new Error('Ingresá un número de página entero mayor que cero.');
+      }
+      updated.pagina = draft.pagina;
+    } else {
+      delete updated.pagina;
+    }
     for (const field of searchFields) {
       if (!draft[field]?.trim()) throw new Error('Completá todos los campos.');
       updated[field] = draft[field].trim();

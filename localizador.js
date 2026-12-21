@@ -13,6 +13,7 @@
   const list = card.querySelector('.section-list');
   const add = card.querySelector('.section-add');
   const summary = card.querySelector('.book-summary');
+  const readingButton = summary.querySelector('.reading-summary');
   const dismiss = card.querySelector('.locator-dismiss');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let current = null;
@@ -49,7 +50,7 @@
       : Math.min(420, w - leftPad - rightPad);
     card.style.width = cardWidth + 'px';
     card.style.maxHeight = (side ? h - top - bottomPad :
-      Math.min(h - top - bottomPad - 100, Math.max(180, h * .42))) + 'px';
+      Math.min(h - top - bottomPad - 100, Math.max(180, h * (current.listing ? .42 : .5)))) + 'px';
     const cardHeight = card.offsetHeight;
     const cardLeft = side ? (right ? w - rightPad - cardWidth : leftPad) :
       clamp((w - cardWidth) / 2, leftPad, w - rightPad - cardWidth);
@@ -148,13 +149,22 @@
   }
 
   function show(book, zone, shelf) {
-    hide();
+    const refreshing = current?.zone === zone && !current.listing;
+    if (!refreshing) hide();
     const location = bookLocation(book);
     title.textContent = book.nombre;
     card.querySelector('.locator-author').textContent = book.autor;
     card.querySelectorAll('[data-meta]').forEach(item => { item.textContent = book[item.dataset.meta]; });
     card.querySelector('.locator-library').textContent = location.biblioteca;
     card.querySelector('.locator-shelf').textContent = location.estante;
+    const description = reading.describe(book, readingButton.querySelector('.reading-details'));
+    readingButton.setAttribute('aria-label', 'Editar lectura y valoración. ' + description);
+    readingButton.onclick = () => window.inventory.edit(book);
+    if (refreshing) {
+      layout();
+      readingButton.focus({ preventScroll: true });
+      return;
+    }
     present(zone, shelf, false);
   }
 

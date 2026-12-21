@@ -177,7 +177,7 @@ h1 img { width: 1.5em; height: auto; }
   background: linear-gradient(to right, #07070963, transparent 14% 86%, #07070963);
   transition: opacity .45s;
 }
-.dragging .stage, .dragging .shelf { cursor: grabbing; }
+.dragging .stage, .dragging .shelf, .dragging .shelf-trigger { cursor: grabbing; }
 .shelves {
   position: absolute;
   top: 50%;
@@ -202,11 +202,21 @@ h1 img { width: 1.5em; height: auto; }
     scale(calc(1 - .35 * var(--depth)));
   opacity: calc(1 - .48 * var(--depth) - var(--exit, 0));
   will-change: transform, opacity;
+  cursor: pointer;
 }
 
-.main-shelf { aspect-ratio: 1075 / 1284; --width: 104.4%; --offset: -50.4%; }
-.oak-shelf { aspect-ratio: 843 / 1477; --width: 121.5%; --offset: -50.2%; }
-.wall-shelf { aspect-ratio: 1066 / 1252; --width: 105.3%; --offset: -51.35%; }
+.shelf-trigger {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  touch-action: none;
+}
+
+.main-shelf { aspect-ratio: 1075 / 1284; --image-ratio: 1122 / 1402; --width: 104.4%; --offset: -50.4%; }
+.oak-shelf { aspect-ratio: 843 / 1477; --image-ratio: 1024 / 1536; --width: 121.5%; --offset: -50.2%; }
+.wall-shelf { aspect-ratio: 1066 / 1252; --image-ratio: 1122 / 1402; --width: 105.3%; --offset: -51.35%; }
 
 .shelf::before {
   content: "";
@@ -218,6 +228,7 @@ h1 img { width: 1.5em; height: auto; }
   background: radial-gradient(closest-side, #060302ed, #0b0705a8 57%, transparent);
   filter: blur(4px);
   transition: opacity .32s;
+  pointer-events: none;
 }
 
 .model {
@@ -229,19 +240,72 @@ h1 img { width: 1.5em; height: auto; }
   pointer-events: none;
 }
 
-.model img {
+.artwork {
   position: absolute;
   width: var(--width);
-  height: auto;
+  aspect-ratio: var(--image-ratio);
   top: 50%;
   left: 50%;
   transform: translate(-50%, var(--offset));
   animation: float 5.6s ease-in-out infinite;
+}
+
+.artwork img {
+  display: block;
+  width: 100%;
+  height: 100%;
   -webkit-user-drag: none;
 }
 
-.oak-shelf img { animation-delay: -1.4s; }
-.wall-shelf img { animation-delay: -3.5s; }
+.oak-shelf .artwork { animation-delay: -1.4s; }
+.wall-shelf .artwork { animation-delay: -3.5s; }
+
+/* Los trazados se escalan junto con la imagen. No hay zonas rectangulares
+   invisibles ni etiquetas por encima de los libros. */
+.zones {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity .2s ease, visibility 0s linear .2s;
+}
+
+.zone {
+  fill: #ffe0ac07;
+  stroke: #ffdcaa;
+  stroke-opacity: .76;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  filter: drop-shadow(0 1px 1px #100903dd) drop-shadow(0 0 3px #e4ab6c77);
+  pointer-events: none;
+  transition: fill .22s ease, stroke-opacity .22s ease, stroke-width .22s ease;
+}
+.zone:focus { outline: none; }
+
+.expanded .shelf[data-expanded="true"] .zones {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .48s ease .26s, visibility 0s linear .26s;
+}
+.expanded .shelf[data-expanded="true"] .zone { pointer-events: all; cursor: pointer; }
+
+@media (hover: hover) {
+  .zone:hover { fill: #ffe0ac20; stroke-opacity: 1; stroke-width: 1.9; }
+}
+.zone:focus-visible, .zone[aria-pressed="true"] {
+  fill: #ffe1a92b;
+  stroke-opacity: 1;
+  stroke-width: 2.2;
+  filter: drop-shadow(0 1px 1px #100903e6) drop-shadow(0 0 5px #ffba68b0);
+}
+.zone.pressed { fill: #ffdda34b; stroke-opacity: 1; }
+
 
 @keyframes float {
   0%, 100% { transform: translate(-50%, var(--offset)) translateY(.75%); }
@@ -322,13 +386,16 @@ h2 {
 .expanded .halo { transform: translate(-50%,-45%) scale(1.3); }
 .expanded .floor, .expanded .shelf::before { opacity: 0; }
 .expanded .stage, .expanded .shelf { cursor: zoom-out; }
-.expanded .model img { animation-play-state: paused; }
-.expanded .shelf[aria-pressed="true"] .model {
+.expanded .artwork { animation-play-state: paused; }
+.expanded .shelf-trigger { pointer-events: none; }
+.expanded .shelf[data-expanded="true"], .expanded .shelf[data-expanded="true"] .artwork { cursor: default; }
+.expanded .shelf[data-expanded="true"] .artwork { pointer-events: auto; }
+.expanded .shelf[data-expanded="true"] .model {
   transform: scale(var(--zoom));
   transition-timing-function: cubic-bezier(.21,.88,.26,1.04);
 }
 
-.expanded .shelf[aria-pressed="false"] .model {
+.expanded .shelf:not([data-expanded="true"]) .model {
   opacity: 0;
   transform: translateX(calc(45% * var(--d))) scale(.82);
 }

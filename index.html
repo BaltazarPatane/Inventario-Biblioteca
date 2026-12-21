@@ -8,8 +8,9 @@
     <link rel="icon" href="imagenes/libro.svg" type="image/svg+xml">
     <link rel="preload" href="tipografia/fraunces.woff" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="imagenes/principal.webp" as="image">
-    <link rel="stylesheet" href="estilos.css?v=2">
-    <script src="biblioteca.js?v=2" defer></script>
+    <link rel="stylesheet" href="estilos.css?v=3">
+    <script src="estantes.js?v=3" defer></script>
+    <script src="biblioteca.js?v=3" defer></script>
   </head>
   <body>
     <main class="library" aria-labelledby="collection" aria-roledescription="carrusel">
@@ -28,15 +29,33 @@
 
       <div class="stage">
         <div class="shelves">
-          <button class="shelf main-shelf" type="button" aria-label="Librería principal" aria-pressed="false" style="--d: 0; --depth: 0">
-            <span class="model"><img src="imagenes/principal.webp" alt="" width="1122" height="1402" fetchpriority="high" draggable="false"></span>
-          </button>
-          <button class="shelf oak-shelf" type="button" aria-label="Librería de roble" aria-pressed="false" style="--d: 1; --depth: 1">
-            <span class="model"><img src="imagenes/roble.webp" alt="" width="1024" height="1536" draggable="false"></span>
-          </button>
-          <button class="shelf wall-shelf" type="button" aria-label="Estantes flotantes" aria-pressed="false" style="--d: -1; --depth: 1">
-            <span class="model"><img src="imagenes/flotante.webp" alt="" width="1122" height="1402" draggable="false"></span>
-          </button>
+          <div class="shelf main-shelf" data-library="principal" style="--d: 0; --depth: 0">
+            <button type="button" class="shelf-trigger" aria-label="Librería principal" aria-expanded="false"></button>
+            <div class="model">
+              <div class="artwork">
+                <img src="imagenes/principal.webp" alt="" width="1122" height="1402" fetchpriority="high" draggable="false">
+                <svg class="zones" viewBox="0 0 1122 1402" role="group" aria-label="Espacios de guardado: Librería principal" aria-hidden="true"></svg>
+              </div>
+            </div>
+          </div>
+          <div class="shelf oak-shelf" data-library="roble" style="--d: 1; --depth: 1">
+            <button type="button" class="shelf-trigger" aria-label="Librería de roble" aria-expanded="false"></button>
+            <div class="model">
+              <div class="artwork">
+                <img src="imagenes/roble.webp" alt="" width="1024" height="1536" draggable="false">
+                <svg class="zones" viewBox="0 0 1024 1536" role="group" aria-label="Espacios de guardado: Librería de roble" aria-hidden="true"></svg>
+              </div>
+            </div>
+          </div>
+          <div class="shelf wall-shelf" data-library="flotante" style="--d: -1; --depth: 1">
+            <button type="button" class="shelf-trigger" aria-label="Estantes flotantes" aria-expanded="false"></button>
+            <div class="model">
+              <div class="artwork">
+                <img src="imagenes/flotante.webp" alt="" width="1122" height="1402" draggable="false">
+                <svg class="zones" viewBox="0 0 1122 1402" role="group" aria-label="Espacios de guardado: Estantes flotantes" aria-hidden="true"></svg>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 

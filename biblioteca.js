@@ -1,6 +1,26 @@
 const library = document.querySelector('.library');
 const stage = library.querySelector('.stage');
 const shelves = [...stage.querySelectorAll('.shelf')];
+const triggers = shelves.map(shelf => shelf.querySelector('.shelf-trigger'));
+const zoneGroups = shelves.map(shelf => shelf.querySelector('.zones'));
+
+// Un polígono equivale a un área de guardado seleccionable y tiene
+// un identificador estable para vincularlo al inventario más adelante.
+shelves.forEach((shelf, index) => {
+  const map = shelfMaps[shelf.dataset.library];
+  const group = zoneGroups[index];
+  for (const zone of map.zones) {
+    const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    polygon.classList.add('zone');
+    polygon.dataset.zone = zone.id;
+    polygon.setAttribute('points', zone.points);
+    polygon.setAttribute('role', 'button');
+    polygon.setAttribute('tabindex', '-1');
+    polygon.setAttribute('aria-label', zone.label);
+    polygon.setAttribute('aria-pressed', 'false');
+    group.append(polygon);
+  }
+});
 const heading = library.querySelector('h2');
 const searchButton = library.querySelector('.search');
 const closeButton = library.querySelector('.close');
@@ -13,6 +33,7 @@ let frame = 0;
 let drag = null;
 let suppressClick = false;
 let expanded = false;
+let selectedZone = null;
 
 function wrap(value) {
   return (value % shelves.length + shelves.length) % shelves.length;
@@ -39,10 +60,10 @@ function render() {
   if (nearest === active) return;
   active = nearest;
   library.dataset.active = active;
-  if (shelves.includes(document.activeElement) && document.activeElement.matches(':focus-visible')) {
-    shelves[active].focus({ preventScroll: true });
+  if (triggers.includes(document.activeElement) && document.activeElement.matches(':focus-visible')) {
+    triggers[active].focus({ preventScroll: true });
   }
-  heading.textContent = shelves[active].getAttribute('aria-label');
+  heading.textContent = triggers[active].getAttribute('aria-label');
   if (!reducedMotion.matches) {
     heading.animate([
       { opacity: 0, transform: 'translateY(9px)' },
@@ -73,6 +94,14 @@ function step(direction) {
   slideTo(destination + direction);
 }
 
+function selectZone(zone) {
+  if (zone && (!expanded || !zoneGroups[active].contains(zone))) return;
+  const next = selectedZone === zone ? null : zone;
+  selectedZone?.setAttribute('aria-pressed', 'false');
+  selectedZone = next;
+  selectedZone?.setAttribute('aria-pressed', 'true');
+}
+
 function setExpanded(open) {
   if (expanded === open) return;
   if (open) {
@@ -81,22 +110,33 @@ function setExpanded(open) {
     destination = position;
     render();
   }
+  if (!open) selectZone(null);
   expanded = open;
   library.classList.toggle('expanded', open);
   shelves.forEach((shelf, index) => {
-    shelf.inert = open && active !== index;
-    shelf.setAttribute('aria-pressed', String(open && active === index));
+    const showZones = open && active === index;
+    shelf.inert = open && !showZones;
+    shelf.dataset.expanded = String(showZones);
+    triggers[index].inert = open;
+    triggers[index].setAttribute('aria-expanded', String(showZones));
+    zoneGroups[index].setAttribute('aria-hidden', String(!showZones));
+    zoneGroups[index].querySelectorAll('.zone').forEach(zone => {
+      zone.setAttribute('tabindex', showZones ? '0' : '-1');
+      zone.classList.remove('pressed');
+    });
   });
   searchButton.inert = open;
   closeButton.inert = !open;
-  const focusTarget = open ? closeButton : shelves[active];
+  const focusTarget = open ? closeButton : triggers[active];
   focusTarget.focus({ preventScroll: true });
 }
 
 stage.addEventListener('click', event => {
   if (event.detail && suppressClick) return;
   if (expanded) {
-    setExpanded(false);
+    const zone = event.target.closest('.zone');
+    if (zone) selectZone(zone);
+    else if (!event.target.closest('.shelf')) setExpanded(false);
     return;
   }
   const index = shelves.indexOf(event.target.closest('.shelf'));
@@ -109,6 +149,12 @@ closeButton.addEventListener('click', () => setExpanded(false));
 document.addEventListener('keydown', event => {
   if (event.altKey || event.metaKey || event.ctrlKey || drag) return;
   if (event.key === 'Escape') setExpanded(false);
+  const zone = event.target.closest?.('.zone');
+  if (expanded && zone && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+    selectZone(zone);
+    return;
+  }
   if (event.key === 'Enter' && document.activeElement === document.body) setExpanded(!expanded);
   if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
     event.preventDefault();
@@ -122,9 +168,13 @@ stage.addEventListener('pointerdown', event => {
   if (!event.isPrimary || event.button !== 0) return;
   suppressClick = false;
   const shelf = event.target.closest('.shelf');
-  const target = shelf || stage;
+  const zone = expanded ? event.target.closest('.zone') : null;
+  // Capturamos el polígono (o el botón) y no su padre; de este modo
+  // el clic tras levantar el dedo conserva la zona exacta pulsada.
+  const target = zone || event.target.closest('.shelf-trigger') || shelf || stage;
   target.setPointerCapture(event.pointerId);
   if (!expanded) shelf?.classList.add('pressed');
+  zone?.classList.add('pressed');
   drag = {
     id: event.pointerId,
     startX: event.clientX,
@@ -134,7 +184,8 @@ stage.addEventListener('pointerdown', event => {
     lastTime: event.timeStamp,
     velocity: 0,
     stride: Math.min(stage.clientWidth * .66, stage.clientHeight * .65),
-    shelf
+    shelf,
+    zone
   };
 });
 
@@ -149,6 +200,7 @@ stage.addEventListener('pointermove', event => {
     drag.axis = !expanded && Math.abs(dx) >= Math.abs(dy) ? 'horizontal' : 'ignored';
     suppressClick = true;
     drag.shelf?.classList.remove('pressed');
+    drag.zone?.classList.remove('pressed');
     if (drag.axis !== 'horizontal') return;
     cancelAnimationFrame(frame);
     drag.origin = position;
@@ -166,6 +218,7 @@ stage.addEventListener('pointermove', event => {
 function release(event) {
   if (drag?.id !== event.pointerId) return;
   drag.shelf?.classList.remove('pressed');
+  drag.zone?.classList.remove('pressed');
   library.classList.remove('dragging');
   if (event.type !== 'pointerup') suppressClick = true;
   if (drag.axis === 'horizontal') {

@@ -9,6 +9,10 @@
   const ring = wire.querySelector('.locator-ring');
   const dot = wire.querySelector('.locator-dot');
   const title = card.querySelector('#locator-title');
+  const label = card.querySelector('.section-label');
+  const list = card.querySelector('.section-list');
+  const summary = card.querySelector('.book-summary');
+  const dismiss = card.querySelector('.locator-dismiss');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let current = null;
   let revealTimer = 0;
@@ -39,8 +43,12 @@
     // La ficha queda del lado más cercano a la zona elegida.
     const bbox = zone.getBBox();
     const right = bbox.x + bbox.width / 2 >= zone.ownerSVGElement.viewBox.baseVal.width / 2;
-    const cardWidth = side ? clamp(w * .265, 225, 304) : Math.min(420, w - leftPad - rightPad);
+    const cardWidth = side
+      ? (current.listing ? clamp(w * .32, 242, 362) : clamp(w * .265, 225, 304))
+      : Math.min(420, w - leftPad - rightPad);
     card.style.width = cardWidth + 'px';
+    card.style.maxHeight = (side ? h - top - bottomPad :
+      Math.min(h - top - bottomPad - 100, Math.max(180, h * .42))) + 'px';
     const cardHeight = card.offsetHeight;
     const cardLeft = side ? (right ? w - rightPad - cardWidth : leftPad) :
       clamp((w - cardWidth) / 2, leftPad, w - rightPad - cardWidth);
@@ -116,7 +124,11 @@
     updateConnection();
     layer.classList.add('visible');
     card.inert = false;
-    title.focus({ preventScroll: true });
+    const highlighted = list.querySelector('.highlighted');
+    if (current.listing && highlighted) {
+      list.scrollTop = highlighted.offsetTop - (list.clientHeight - highlighted.offsetHeight) / 2;
+      highlighted.focus({ preventScroll: true });
+    } else title.focus({ preventScroll: true });
     // Un navegador puede arrancar la transición CSS después del temporizador
     // JS. Continuamos siguiendo la geometría real tras mostrar la ficha.
     followAnimation(1000);
@@ -136,20 +148,61 @@
 
   function show(book, zone, shelf) {
     hide();
-    current = { book, zone, shelf };
     const location = bookLocation(book);
     title.textContent = book.nombre;
     card.querySelector('.locator-author').textContent = book.autor;
     card.querySelectorAll('[data-meta]').forEach(item => { item.textContent = book[item.dataset.meta]; });
     card.querySelector('.locator-library').textContent = location.biblioteca;
     card.querySelector('.locator-shelf').textContent = location.estante;
+    present(zone, shelf, false);
+  }
+
+  function showShelf(zone, shelf, highlight, notice) {
+    hide();
+    const books = catalog.inZone(zone.dataset.zone);
+    const count = books.length === 1 ? '1 libro' : `${books.length} libros`;
+    label.textContent = `${libraryNames[shelf.dataset.library]} · ${count}`;
+    title.textContent = zone.getAttribute('aria-label');
+    list.replaceChildren();
+    if (!books.length) {
+      const empty = document.createElement('p');
+      empty.className = 'section-empty';
+      empty.textContent = 'Todavía no hay libros en este estante.';
+      list.append(empty);
+    }
+    for (const book of books) {
+      const row = bookRow(book, window.inventory.edit, true);
+      if (book.id === highlight) {
+        row.classList.add('highlighted');
+        if (notice) {
+          const message = document.createElement('span');
+          message.className = 'section-notice';
+          message.textContent = notice;
+          row.querySelector('.book-result-info').prepend(message);
+          row.setAttribute('aria-label', notice + '. ' + row.getAttribute('aria-label'));
+        }
+      }
+      list.append(row);
+    }
+    present(zone, shelf, true);
+    list.scrollTop = 0;
+  }
+
+  function present(zone, shelf, listing) {
+    current = { zone, shelf, listing };
+    summary.hidden = listing;
+    label.hidden = list.hidden = !listing;
+    card.classList.toggle('listing', listing);
+    dismiss.setAttribute('aria-label', listing ? 'Cerrar lista del estante' : 'Cerrar ficha del libro');
     layer.hidden = false;
+    card.scrollTop = 0;
     card.inert = true;
     library.classList.add('locating');
     zone.classList.add('located-zone');
     layout();
     // Fallback para movimientos reducidos o si no hay transición CSS.
-    revealTimer = setTimeout(reveal, motion.matches ? 0 : 1000);
+    if (listing) reveal();
+    else revealTimer = setTimeout(reveal, motion.matches ? 0 : 1000);
   }
 
   function hide(restoreFocus = false) {
@@ -166,15 +219,22 @@
     layer.hidden = true;
     shelf.style.removeProperty('--locator-zoom');
     zone.classList.remove('located-zone');
-    if (restoreFocus) zone.focus({ preventScroll: true });
+    if (restoreFocus) {
+      selectZone(null);
+      zone.focus({ preventScroll: true });
+    }
   }
 
   ['transitionrun', 'transitionstart', 'transitionend', 'transitioncancel'].forEach(type => {
     library.addEventListener(type, onTransform);
   });
-  card.querySelector('.locator-dismiss').addEventListener('click', () => hide(true));
+  dismiss.addEventListener('click', () => hide(true));
+  card.querySelector('.show-section').addEventListener('click', () => showSection(current.zone));
   // Recalcula cuando se gira la pantalla; la línea sigue la transición.
   const resize = new ResizeObserver(() => { if (current) layout(); });
   resize.observe(library);
-  window.bookLocator = { show, hide, isOpen: () => current !== null };
+  window.bookLocator = {
+    show, showShelf, hide, isOpen: () => current !== null,
+    isList: zone => current?.listing && current.zone === zone
+  };
 })();

@@ -8,12 +8,13 @@
     <link rel="icon" href="imagenes/libro.svg" type="image/svg+xml">
     <link rel="preload" href="tipografia/fraunces.woff" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="imagenes/principal.webp" as="image">
-    <link rel="stylesheet" href="estilos.css?v=6">
+    <link rel="stylesheet" href="estilos.css?v=7">
     <script src="estantes.js?v=3" defer></script>
-    <script src="catalogo.js?v=1" defer></script>
-    <script src="biblioteca.js?v=5" defer></script>
-    <script src="localizador.js?v=2" defer></script>
-    <script src="busqueda.js?v=2" defer></script>
+    <script src="catalogo.js?v=2" defer></script>
+    <script src="biblioteca.js?v=6" defer></script>
+    <script src="localizador.js?v=3" defer></script>
+    <script src="busqueda.js?v=3" defer></script>
+    <script src="gestion.js?v=1" defer></script>
   </head>
   <body>
     <main class="library" aria-labelledby="collection" aria-roledescription="carrusel">
@@ -29,6 +30,17 @@
           Mi biblioteca
         </h1>
       </header>
+
+      <div class="transfer-bar" hidden>
+        <button type="button" class="transfer-back" aria-label="Cambiar de librería" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        </button>
+        <div class="transfer-info" role="status" aria-atomic="true">
+          <span class="transfer-title"></span>
+          <strong class="transfer-step"></strong>
+        </div>
+        <button type="button" class="transfer-cancel">Cancelar</button>
+      </div>
 
       <div class="stage">
         <div class="shelves">
@@ -109,17 +121,24 @@
           <button type="button" class="locator-dismiss" aria-label="Cerrar ficha del libro">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
           </button>
+          <p class="section-label" hidden></p>
           <h3 id="locator-title" tabindex="-1"></h3>
-          <p class="locator-author"></p>
-          <dl class="locator-meta">
-            <div><dt>Género</dt><dd data-meta="genero"></dd></div>
-            <div><dt>Idioma</dt><dd data-meta="idioma"></dd></div>
-            <div><dt>Formato</dt><dd data-meta="formato"></dd></div>
-          </dl>
-          <div class="locator-location">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.1 7-12a7 7 0 0 0-14 0c0 5.9 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>
-            <div><strong class="locator-library"></strong><span class="locator-shelf"></span></div>
+          <div class="book-summary">
+            <p class="locator-author"></p>
+            <dl class="locator-meta">
+              <div><dt>Género</dt><dd data-meta="genero"></dd></div>
+              <div><dt>Idioma</dt><dd data-meta="idioma"></dd></div>
+              <div><dt>Formato</dt><dd data-meta="formato"></dd></div>
+            </dl>
+            <div class="locator-location">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.1 7-12a7 7 0 0 0-14 0c0 5.9 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>
+              <div><strong class="locator-library"></strong><span class="locator-shelf"></span></div>
+            </div>
+            <button type="button" class="show-section">Ver libros del estante
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+            </button>
           </div>
+          <div class="results-list section-list" aria-label="Libros del estante" role="group" hidden></div>
         </aside>
       </div>
 
@@ -127,5 +146,31 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
       </button>
     </main>
+    <dialog id="book-editor" aria-labelledby="editor-title" aria-describedby="editor-location">
+      <form autocomplete="off">
+        <button type="button" class="locator-dismiss editor-dismiss" aria-label="Cerrar sin guardar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+        </button>
+        <h2 id="editor-title" tabindex="-1" autofocus>Editar libro</h2>
+        <p id="editor-location"></p>
+        <div class="editor-fields">
+          <label>Nombre<input name="nombre" maxlength="200" required></label>
+          <label>Autor<input name="autor" maxlength="160" required></label>
+          <label>Género<input name="genero" maxlength="100" required></label>
+          <label>Idioma<input name="idioma" maxlength="60" required></label>
+          <label>Formato<input name="formato" maxlength="60" required></label>
+        </div>
+        <p class="editor-note" hidden>Al transferir, los cambios se guardan cuando elegís el estante de destino.</p>
+        <p class="editor-warning" hidden>Este navegador bloqueó el almacenamiento local. Los cambios se perderán al recargar.</p>
+        <p class="editor-error" role="alert"></p>
+        <div class="editor-actions">
+          <button type="submit" class="editor-save">Guardar cambios</button>
+          <button type="submit" class="editor-transfer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18l-5-5M21 17H3l5 5"/></svg>
+            Transferir
+          </button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>

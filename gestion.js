@@ -1,0 +1,180 @@
+// Las marcas comparten las coordenadas de cada imagen. Para los estantes
+// irregulares buscamos el borde superior del polígono bajo el señalador.
+function refreshMarkers() {
+  for (const group of zoneGroups) {
+    group.querySelectorAll('.section-mark').forEach(mark => mark.remove());
+    for (const zone of group.querySelectorAll('.zone')) {
+      const count = catalog.inZone(zone.dataset.zone).length;
+      zone.setAttribute('aria-description', count === 1 ? '1 libro' : count + ' libros');
+      if (!count) continue;
+      const points = Array.from(zone.points);
+      const xs = points.map(p => p.x);
+      const x = Math.min(...xs) * .22 + Math.max(...xs) * .78;
+      let y = Infinity;
+      points.forEach((p, i) => {
+        const q = points[(i + 1) % points.length];
+        if ((p.x > x) !== (q.x > x)) {
+          y = Math.min(y, p.y + (x - p.x) * (q.y - p.y) / (q.x - p.x));
+        }
+      });
+      const mark = document.createElementNS(group.namespaceURI, 'path');
+      mark.classList.add('section-mark');
+      mark.setAttribute('aria-hidden', 'true');
+      mark.setAttribute('d', `M${x - 16} ${y} h32 v48 l-16 -11 -16 11Z`);
+      group.append(mark);
+    }
+  }
+}
+
+window.inventory = (() => {
+  const editor = document.querySelector('#book-editor');
+  const form = editor.querySelector('form');
+  const note = editor.querySelector('.editor-note');
+  const error = editor.querySelector('.editor-error');
+  const bar = library.querySelector('.transfer-bar');
+  const back = bar.querySelector('.transfer-back');
+  const cancelButton = bar.querySelector('.transfer-cancel');
+  const stepText = bar.querySelector('.transfer-step');
+  let original = null;
+  let pending = null;
+  let saving = false;
+
+  function fitEditor() {
+    const viewport = window.visualViewport;
+    if (!viewport || !editor.open) return;
+    editor.style.setProperty('--visible-height', viewport.height + 'px');
+    editor.style.setProperty('--visible-top', viewport.offsetTop + 'px');
+  }
+
+  function showChanges() {
+    note.hidden = searchFields.every(field => form.elements[field].value.trim() === original[field]);
+    error.textContent = '';
+  }
+
+  function edit(book, draft = book) {
+    original = book;
+    const location = bookLocation(book);
+    editor.querySelector('#editor-location').textContent = location.biblioteca + ' · ' + location.estante;
+    editor.querySelector('.editor-warning').hidden = !catalog.temporary;
+    for (const field of searchFields) {
+      const input = form.elements[field];
+      input.value = draft[field];
+      input.setCustomValidity('');
+    }
+    showChanges();
+    editor.showModal();
+    editor.scrollTop = 0;
+    fitEditor();
+  }
+
+  function setSaving(busy) {
+    saving = busy;
+    stage.inert = busy;
+    for (const button of document.querySelectorAll('#book-editor button, .transfer-bar button')) {
+      button.disabled = busy;
+    }
+  }
+
+  function updateStep() {
+    back.hidden = !expanded;
+    stepText.textContent = expanded ? 'Elegí el estante de destino' : 'Elegí una librería';
+  }
+
+  function startTransfer(draft) {
+    pending = draft;
+    editor.close();
+    bar.querySelector('.transfer-title').textContent = 'Transferir · ' + draft.nombre;
+    bar.hidden = false;
+    library.classList.add('transferring');
+    setExpanded(false);
+  }
+
+  function endTransfer() {
+    pending = null;
+    bar.hidden = true;
+    library.classList.remove('transferring');
+    closeButton.inert = !expanded;
+    searchRoot.inert = expanded;
+  }
+
+  function cancel() {
+    if (!pending || saving) return;
+    const draft = pending;
+    endTransfer();
+    // Si se cancela mientras gira el carrusel, sustituir también ese recorrido.
+    if (library.classList.contains('routing')) {
+      cancelAnimationFrame(frame);
+      library.classList.remove('routing');
+      stage.inert = false;
+    }
+    setExpanded(false);
+    locateBook(original, zone => {
+      showSection(zone, original.id);
+      edit(original, draft);
+    });
+  }
+
+  async function save(draft, zone) {
+    if (saving) return;
+    const moving = !!pending;
+    setSaving(true);
+    let updated;
+    try {
+      updated = await catalog.save(draft);
+    } catch (failure) {
+      const target = moving ? stepText : error;
+      target.textContent = failure instanceof DOMException
+        ? 'No se pudo guardar. Volvé a intentar.' : failure.message;
+      return;
+    } finally {
+      setSaving(false);
+    }
+    if (moving) endTransfer();
+    else editor.close();
+    refreshMarkers();
+    showSection(zone, updated.id, moving ? 'Libro transferido' : 'Cambios guardados');
+  }
+
+  function moveTo(zone) {
+    if (saving || !pending) return;
+    if (pending.estante === zone.dataset.zone) {
+      stepText.textContent = 'Ya está acá. Elegí otro estante.';
+      return;
+    }
+    stepText.textContent = 'Transfiriendo…';
+    save({ ...pending, biblioteca: shelves[active].dataset.library, estante: zone.dataset.zone }, zone);
+  }
+
+  form.addEventListener('input', event => {
+    event.target.setCustomValidity('');
+    showChanges();
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (saving) return;
+    const draft = { ...original };
+    for (const field of searchFields) {
+      const input = form.elements[field];
+      draft[field] = input.value.trim();
+      if (!draft[field]) {
+        input.setCustomValidity('Completá este campo.');
+        input.reportValidity();
+        return;
+      }
+    }
+    if (event.submitter?.classList.contains('editor-transfer')) startTransfer(draft);
+    else save(draft, selectedZone);
+  });
+  editor.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+  editor.querySelector('.editor-dismiss').addEventListener('click', () => editor.close());
+  back.addEventListener('click', () => setExpanded(false));
+  cancelButton.addEventListener('click', cancel);
+  window.visualViewport?.addEventListener('resize', fitEditor);
+  window.visualViewport?.addEventListener('scroll', fitEditor);
+  catalog.ready.then(refreshMarkers);
+
+  return { edit, updateStep, cancel, moveTo,
+    get moving() { return !!pending; },
+    get saving() { return saving; }
+  };
+})();

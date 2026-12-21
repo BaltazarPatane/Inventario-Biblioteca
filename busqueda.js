@@ -1,4 +1,41 @@
-// Buscador del catálogo de demostración. No depende todavía de un servidor.
+// El buscador y el estante comparten la misma fila de libro.
+function bookRow(book, onSelect, editing = false) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'book-result';
+  button.dataset.book = book.id;
+  const info = document.createElement('span');
+  info.className = 'book-result-info';
+  const name = document.createElement('strong');
+  name.textContent = book.nombre;
+  const author = document.createElement('span');
+  author.textContent = book.autor;
+  const tags = document.createElement('small');
+  tags.textContent = [book.genero, book.idioma, book.formato].join(' · ');
+  info.append(name, author, tags);
+  button.append(info);
+  if (!editing) {
+    const where = document.createElement('span');
+    where.className = 'book-result-location';
+    where.textContent = libraryNames[book.biblioteca];
+    button.append(where);
+  } else {
+    button.setAttribute('aria-label', `Editar ${book.nombre}, de ${book.autor}`);
+    button.setAttribute('aria-haspopup', 'dialog');
+  }
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('viewBox', '0 0 24 24');
+  icon.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', editing
+    ? 'm4 15 12-12a2.8 2.8 0 0 1 4 4L8 19l-5 1 1-5ZM14 5l4 4M13 21h8'
+    : 'm9 5 7 7-7 7');
+  icon.append(path);
+  button.append(icon);
+  button.addEventListener('click', () => onSelect(book));
+  return button;
+}
+
 (() => {
   const library = document.querySelector('.library');
   const stage = library.querySelector('.stage');
@@ -31,38 +68,14 @@
   }
 
   function renderResults() {
-    const books = findDemoBooks(input.value, activeChip.dataset.filter);
+    const books = catalog.search(input.value, activeChip.dataset.filter);
     const fragment = document.createDocumentFragment();
     status.textContent = books.length ? `${books.length} ${books.length === 1 ? 'libro' : 'libros'}` : 'No se encontraron libros';
     books.forEach(book => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'book-result';
-      button.dataset.book = book.id;
-      const info = document.createElement('span');
-      info.className = 'book-result-info';
-      const name = document.createElement('strong');
-      name.textContent = book.nombre;
-      const author = document.createElement('span');
-      author.textContent = book.autor;
-      const tags = document.createElement('small');
-      tags.textContent = [book.genero, book.idioma, book.formato].join(' · ');
-      info.append(name, author, tags);
-      const where = document.createElement('span');
-      where.className = 'book-result-location';
-      where.textContent = libraryNames[book.biblioteca];
-      const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      arrow.setAttribute('viewBox', '0 0 24 24');
-      arrow.setAttribute('aria-hidden', 'true');
-      const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      chevron.setAttribute('d', 'm9 5 7 7-7 7');
-      arrow.append(chevron);
-      button.append(info, where, arrow);
-      button.addEventListener('click', () => {
+      fragment.append(bookRow(book, () => {
         closeSearch(false);
         locateBook(book);
-      });
-      fragment.append(button);
+      }));
     });
     resultsList.replaceChildren(fragment);
     resultsList.scrollTop = 0;
@@ -83,7 +96,7 @@
   }
 
   function openSearch() {
-    if (library.classList.contains('expanded') || library.classList.contains('routing')) return;
+    if (library.matches('.expanded, .routing, .transferring')) return;
     if (isOpen) {
       input.focus({ preventScroll: true });
       return;
@@ -176,5 +189,5 @@
   window.visualViewport?.addEventListener('scroll', fitResults);
   placeSlider();
   fitResults();
-  renderResults();
+  catalog.ready.then(renderResults);
 })();

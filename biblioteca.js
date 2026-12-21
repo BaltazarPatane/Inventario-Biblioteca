@@ -22,7 +22,7 @@ shelves.forEach((shelf, index) => {
   }
 });
 const heading = library.querySelector('h2');
-const searchButton = library.querySelector('.search');
+const searchRoot = library.querySelector('.search-root');
 const closeButton = library.querySelector('.close');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -90,7 +90,7 @@ function slideTo(next) {
 }
 
 function step(direction) {
-  if (expanded || drag) return;
+  if (expanded || drag || library.classList.contains('searching')) return;
   slideTo(destination + direction);
 }
 
@@ -125,7 +125,7 @@ function setExpanded(open) {
       zone.classList.remove('pressed');
     });
   });
-  searchButton.inert = open;
+  searchRoot.inert = open;
   closeButton.inert = !open;
   const focusTarget = open ? closeButton : triggers[active];
   focusTarget.focus({ preventScroll: true });
@@ -147,7 +147,8 @@ stage.addEventListener('click', event => {
 
 closeButton.addEventListener('click', () => setExpanded(false));
 document.addEventListener('keydown', event => {
-  if (event.altKey || event.metaKey || event.ctrlKey || drag) return;
+  if (event.altKey || event.metaKey || event.ctrlKey || drag || event.defaultPrevented ||
+      library.classList.contains('searching') || searchRoot.contains(event.target)) return;
   if (event.key === 'Escape') setExpanded(false);
   const zone = event.target.closest?.('.zone');
   if (expanded && zone && (event.key === 'Enter' || event.key === ' ')) {
@@ -273,4 +274,3 @@ new ResizeObserver(() => {
 }).observe(library);
 
 render();
-

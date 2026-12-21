@@ -8,9 +8,10 @@
     <link rel="icon" href="imagenes/libro.svg" type="image/svg+xml">
     <link rel="preload" href="tipografia/fraunces.woff" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="imagenes/principal.webp" as="image">
-    <link rel="stylesheet" href="estilos.css?v=3">
+    <link rel="stylesheet" href="estilos.css?v=4">
     <script src="estantes.js?v=3" defer></script>
-    <script src="biblioteca.js?v=3" defer></script>
+    <script src="biblioteca.js?v=4" defer></script>
+    <script src="busqueda.js?v=1" defer></script>
   </head>
   <body>
     <main class="library" aria-labelledby="collection" aria-roledescription="carrusel">
@@ -66,9 +67,31 @@
         <h2 aria-live="polite" aria-atomic="true">Librería principal</h2>
       </div>
 
-      <button type="button" class="search" aria-label="Buscar libros (próximamente)" aria-disabled="true" title="Buscar libros (próximamente)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.2 15.2 5 5"/></svg>
-      </button>
+      <div class="search-veil" aria-hidden="true"></div>
+      <div class="search-root" role="search" aria-label="Buscar en la biblioteca">
+        <div class="search-pill">
+          <button type="button" class="search" aria-label="Abrir búsqueda" aria-expanded="false" aria-controls="search-drawer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.2 15.2 5 5"/></svg>
+          </button>
+          <input id="search-input" class="search-input" type="search" aria-label="Buscar libros" placeholder="Buscar libros…" autocomplete="off" enterkeyhint="search" inert>
+          <button type="button" class="search-dismiss" aria-label="Cerrar búsqueda" inert>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+        </div>
+        <div id="search-drawer" class="search-drawer" inert>
+          <div class="search-drawer-inner">
+            <div class="search-filters" role="group" aria-label="Filtros de búsqueda">
+              <span class="filter-slider" aria-hidden="true"></span>
+              <button type="button" class="filter-chip" style="--i:0" data-filter="todo" aria-pressed="true">Todo</button>
+              <button type="button" class="filter-chip" style="--i:1" data-filter="nombre" aria-pressed="false">Nombre</button>
+              <button type="button" class="filter-chip" style="--i:2" data-filter="autor" aria-pressed="false">Autor</button>
+              <button type="button" class="filter-chip" style="--i:3" data-filter="genero" aria-pressed="false">Género</button>
+              <button type="button" class="filter-chip" style="--i:4" data-filter="idioma" aria-pressed="false">Idioma</button>
+              <button type="button" class="filter-chip" style="--i:5" data-filter="formato" aria-pressed="false">Formato</button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <button type="button" class="circle close" aria-label="Cerrar vista ampliada" aria-keyshortcuts="Escape" inert>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
@@ -76,4 +99,3 @@
     </main>
   </body>
 </html>
-

@@ -1,0 +1,154 @@
+// La ficha se dibuja en coordenadas de pantalla y el enlace apunta al
+// polígono real del estante, incluso al rotar o redimensionar la pantalla.
+(() => {
+  const library = document.querySelector('.library');
+  const layer = library.querySelector('.locator-layer');
+  const card = layer.querySelector('.locator-card');
+  const wire = layer.querySelector('.locator-wire');
+  const path = wire.querySelector('.locator-path');
+  const ring = wire.querySelector('.locator-ring');
+  const dot = wire.querySelector('.locator-dot');
+  const title = card.querySelector('#locator-title');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let current = null;
+  let revealTimer = 0;
+  let layoutFrame = 0;
+
+  const clamp = (value, min, max) => Math.max(min, Math.min(Math.max(min, max), value));
+
+  // Rectángulo reservado al mueble y rectángulo independiente para la ficha.
+  function layout() {
+    if (!current) return;
+    const { shelf, zone } = current;
+    const w = library.clientWidth;
+    const h = library.clientHeight;
+    const origin = library.getBoundingClientRect();
+    const headerBottom = library.querySelector('header').getBoundingClientRect().bottom - origin.top;
+    const top = Math.max(12, headerBottom + 12);
+    const pad = clamp(w * .028, 14, 40);
+    const side = w >= 860 || (w >= 560 && w > h);
+    const safe = getComputedStyle(layer);
+    const safeLeft = parseFloat(safe.paddingLeft) || 0;
+    const safeRight = parseFloat(safe.paddingRight) || 0;
+    const safeBottom = parseFloat(safe.paddingBottom) || 0;
+    const leftPad = Math.max(pad, safeLeft + 8);
+    const rightPad = Math.max(pad, safeRight + 8);
+    const bottomPad = Math.max(14, safeBottom + 8);
+
+    // La ficha queda del lado más cercano a la zona elegida.
+    const bbox = zone.getBBox();
+    const right = bbox.x + bbox.width / 2 >= zone.ownerSVGElement.viewBox.baseVal.width / 2;
+    const cardWidth = side ? clamp(w * .265, 225, 304) : Math.min(420, w - leftPad - rightPad);
+    card.style.width = cardWidth + 'px';
+    const cardHeight = card.offsetHeight;
+    const cardLeft = side ? (right ? w - rightPad - cardWidth : leftPad) :
+      clamp((w - cardWidth) / 2, leftPad, w - rightPad - cardWidth);
+    const bottomY = h - bottomPad - cardHeight;
+    const gap = side ? 26 : 23;
+    const area = side
+      ? { left: right ? leftPad : cardLeft + cardWidth + gap,
+          right: right ? cardLeft - gap : w - rightPad, top, bottom: h - bottomPad }
+      : { left: leftPad, right: w - rightPad, top, bottom: bottomY - gap };
+
+    const baseZoom = parseFloat(shelf.style.getPropertyValue('--zoom')) || 1;
+    const zoom = Math.max(.12, Math.min(baseZoom,
+      (area.right - area.left) / (shelf.offsetWidth * 1.035),
+      (area.bottom - area.top) / (shelf.offsetHeight * 1.035)));
+    const halfW = shelf.offsetWidth * zoom * .5175;
+    const halfH = shelf.offsetHeight * zoom * .5175;
+    const centerX = clamp(w / 2, area.left + halfW, area.right - halfW);
+    const centerY = clamp(h / 2, area.top + halfH, area.bottom - halfH);
+
+    current.geometry = { origin, w, h, side, right, top, bottomY, cardLeft, cardWidth, cardHeight };
+    library.style.setProperty('--locator-x', (centerX - w / 2) + 'px');
+    library.style.setProperty('--locator-y', (centerY - h / 2) + 'px');
+    shelf.style.setProperty('--locator-zoom', zoom);
+    card.style.left = cardLeft + 'px';
+    wire.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    followAnimation();
+  }
+
+  function updateConnection() {
+    if (!current?.geometry) return;
+    const { zone } = current;
+    const { origin, side, right, top, bottomY, cardLeft, cardWidth, cardHeight } = current.geometry;
+    const rect = zone.getBoundingClientRect();
+    // La diana se sitúa en el interior de la sección resaltada.
+    const x = rect.left - origin.left + rect.width / 2;
+    const y = rect.top - origin.top + rect.height / 2;
+    const cardTop = side ? clamp(y - cardHeight * .45, top, bottomY) : bottomY;
+    card.style.top = cardTop + 'px';
+    let endX, endY, d;
+    if (side) {
+      endX = right ? cardLeft : cardLeft + cardWidth;
+      endY = clamp(y, cardTop + 22, cardTop + cardHeight - 22);
+      const bend = (endX - x) * .58;
+      d = `M ${x} ${y} C ${x + bend} ${y}, ${endX - bend * .55} ${endY}, ${endX} ${endY}`;
+    } else {
+      endX = clamp(x, cardLeft + 22, cardLeft + cardWidth - 22);
+      endY = cardTop;
+      const bend = (endY - y) * .55;
+      d = `M ${x} ${y} C ${x} ${y + bend}, ${endX} ${endY - bend * .5}, ${endX} ${endY}`;
+    }
+    path.setAttribute('d', d);
+    [ring, dot].forEach(point => {
+      point.setAttribute('cx', x);
+      point.setAttribute('cy', y);
+    });
+  }
+
+  function followAnimation() {
+    cancelAnimationFrame(layoutFrame);
+    const until = performance.now() + (motion.matches ? 0 : 800);
+    function tick(now) {
+      if (!current) return;
+      updateConnection();
+      if (now < until) layoutFrame = requestAnimationFrame(tick);
+    }
+    layoutFrame = requestAnimationFrame(tick);
+  }
+
+  function show(book, zone, shelf) {
+    hide();
+    current = { book, zone, shelf };
+    const location = bookLocation(book);
+    title.textContent = book.nombre;
+    card.querySelector('.locator-author').textContent = book.autor;
+    card.querySelectorAll('[data-meta]').forEach(item => { item.textContent = book[item.dataset.meta]; });
+    card.querySelector('.locator-library').textContent = location.biblioteca;
+    card.querySelector('.locator-shelf').textContent = location.estante;
+    layer.hidden = false;
+    card.inert = true;
+    library.classList.add('locating');
+    zone.classList.add('located-zone');
+    layout();
+    revealTimer = setTimeout(() => {
+      if (!current || current.book !== book) return;
+      updateConnection();
+      layer.classList.add('visible');
+      card.inert = false;
+      title.focus({ preventScroll: true });
+    }, motion.matches ? 0 : 690);
+  }
+
+  function hide(restoreFocus = false) {
+    if (!current) return;
+    const { zone, shelf } = current;
+    current = null;
+    clearTimeout(revealTimer);
+    cancelAnimationFrame(layoutFrame);
+    library.classList.remove('locating');
+    layer.classList.remove('visible');
+    card.inert = true;
+    layer.hidden = true;
+    shelf.style.removeProperty('--locator-zoom');
+    zone.classList.remove('located-zone');
+    if (restoreFocus) zone.focus({ preventScroll: true });
+  }
+
+  card.querySelector('.locator-dismiss').addEventListener('click', () => hide(true));
+  // Recalcula cuando se gira la pantalla; la línea sigue la transición.
+  const resize = new ResizeObserver(() => { if (current) layout(); });
+  resize.observe(library);
+  window.bookLocator = { show, hide, isOpen: () => current !== null };
+})();

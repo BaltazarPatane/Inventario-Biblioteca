@@ -8,10 +8,12 @@
     <link rel="icon" href="imagenes/libro.svg" type="image/svg+xml">
     <link rel="preload" href="tipografia/fraunces.woff" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="imagenes/principal.webp" as="image">
-    <link rel="stylesheet" href="estilos.css?v=4">
+    <link rel="stylesheet" href="estilos.css?v=5">
     <script src="estantes.js?v=3" defer></script>
-    <script src="biblioteca.js?v=4" defer></script>
-    <script src="busqueda.js?v=1" defer></script>
+    <script src="catalogo.js?v=1" defer></script>
+    <script src="biblioteca.js?v=5" defer></script>
+    <script src="localizador.js?v=1" defer></script>
+    <script src="busqueda.js?v=2" defer></script>
   </head>
   <body>
     <main class="library" aria-labelledby="collection" aria-roledescription="carrusel">
@@ -89,8 +91,36 @@
               <button type="button" class="filter-chip" style="--i:4" data-filter="idioma" aria-pressed="false">Idioma</button>
               <button type="button" class="filter-chip" style="--i:5" data-filter="formato" aria-pressed="false">Formato</button>
             </div>
+            <section class="search-results" aria-label="Resultados de búsqueda">
+              <p class="results-status" role="status" aria-live="polite"></p>
+              <div class="results-list"></div>
+            </section>
           </div>
         </div>
+      </div>
+
+      <div class="locator-layer" hidden>
+        <svg class="locator-wire" aria-hidden="true">
+          <path class="locator-path"/>
+          <circle class="locator-ring" r="7"/>
+          <circle class="locator-dot" r="2.6"/>
+        </svg>
+        <aside class="locator-card" role="dialog" aria-modal="false" aria-labelledby="locator-title" inert>
+          <button type="button" class="locator-dismiss" aria-label="Cerrar ficha del libro">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+          </button>
+          <h3 id="locator-title" tabindex="-1"></h3>
+          <p class="locator-author"></p>
+          <dl class="locator-meta">
+            <div><dt>Género</dt><dd data-meta="genero"></dd></div>
+            <div><dt>Idioma</dt><dd data-meta="idioma"></dd></div>
+            <div><dt>Formato</dt><dd data-meta="formato"></dd></div>
+          </dl>
+          <div class="locator-location">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.1 7-12a7 7 0 0 0-14 0c0 5.9 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>
+            <div><strong class="locator-library"></strong><span class="locator-shelf"></span></div>
+          </div>
+        </aside>
       </div>
 
       <button type="button" class="circle close" aria-label="Cerrar vista ampliada" aria-keyshortcuts="Escape" inert>

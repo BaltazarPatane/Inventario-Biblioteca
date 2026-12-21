@@ -650,3 +650,236 @@ h2 {
     animation: none !important;
   }
 }
+
+/* Resultados del catálogo: sólo la lista se desplaza, nunca el carrusel. */
+.searching .search-veil { opacity: .48; }
+.search-results {
+  margin-top: 8px;
+  border-radius: 16px;
+  border: 1px solid #e9bc7b42;
+  background: linear-gradient(145deg, #29221e, #211c19 60%);
+  box-shadow: inset 0 1px 0 #fff3da0a;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(-7px);
+  transition: opacity .2s, transform .3s var(--ease);
+}
+.is-open .search-results {
+  opacity: 1;
+  transform: none;
+  transition: opacity .4s ease .33s, transform .54s var(--ease) .3s;
+}
+.results-status {
+  margin: 0;
+  padding: 11px 15px 8px;
+  color: #d4baa0;
+  font-size: 11px;
+  letter-spacing: .065em;
+  line-height: 1.2;
+}
+.results-list {
+  max-height: max(55px, min(385px, calc(var(--visible-bottom, 100svh) - var(--header-y) - 152px)));
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #c69a6570 transparent;
+  padding: 0 5px 5px;
+}
+.book-result {
+  position: relative;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  min-height: 70px;
+  padding: 10px 9px;
+  border-radius: 10px;
+  color: #fff5e6;
+  transition: background .2s, color .2s;
+  touch-action: pan-y;
+}
+.book-result + .book-result::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  border-top: 1px solid #f0ce9e16;
+}
+.book-result-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.book-result-info strong {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 400;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.book-result-info > span { font-size: 13px; line-height: 1.2; color: #ddceba; }
+.book-result-info small { font-size: 11px; line-height: 1.2; color: #bfa98f; }
+.book-result-location {
+  flex: 0 0 110px;
+  text-align: right;
+  font-size: 11px;
+  line-height: 1.25;
+  color: #e2bf90;
+}
+.book-result > svg { color: var(--gold); width: 15px; height: 15px; flex: 0 0 15px; }
+.book-result:focus-visible { outline-offset: -2px; }
+.book-result:active { background: #e5b97a25; }
+@media (hover: hover) {
+  .book-result:hover { background: #e5b97a16; }
+}
+@media (max-width: 480px) {
+  .book-result { gap: 6px; padding-inline: 8px; }
+  .book-result-location { flex-basis: 72px; font-size: 10px; }
+  .book-result-info strong { font-size: 18px; }
+  .book-result-info > span { font-size: 12px; }
+  .book-result-info small { font-size: 10px; }
+}
+
+/* La ficha no tapa el estante: al localizar un libro, el mueble se reubica
+   para dejar sitio al lado (o abajo en el teléfono). */
+.routing .stage { pointer-events: none; }
+.routing .search-root { opacity: 0; pointer-events: none; }
+.routing .search-pill { pointer-events: none; }
+.locating.expanded .shelves {
+  transform: translate(var(--locator-x, 0px), calc(-50% + var(--locator-y, 0px)));
+}
+.locating.expanded .shelf[data-expanded="true"] .model {
+  transform: scale(var(--locator-zoom, var(--zoom)));
+}
+.expanded .zone.located-zone {
+  fill: #ffe1a93f;
+  stroke: #ffe5ae;
+  stroke-opacity: 1;
+  stroke-width: 2.8;
+  filter: drop-shadow(0 1px 1px #100903e6) drop-shadow(0 0 7px #ffc879);
+}
+.locator-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.locator-layer[hidden] { display: none; }
+.locator-wire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity .42s ease;
+  pointer-events: none;
+}
+.locator-path {
+  stroke: #efc485;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  fill: none;
+  filter: drop-shadow(0 1px 2px #100903) drop-shadow(0 0 3px #ffc87970);
+}
+.locator-ring {
+  stroke: #ffdda8;
+  stroke-width: 1.4;
+  fill: #2a1d12;
+  filter: drop-shadow(0 0 5px #ffc879);
+}
+.locator-dot { fill: #ffdea8; }
+.locator-card {
+  position: absolute;
+  width: 285px;
+  max-width: 100%;
+  padding: 17px;
+  color: #fff5e6;
+  border: 1px solid #e9bc7b94;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #30271f, #211b18 75%);
+  box-shadow: 0 16px 46px #0503029e, 0 0 25px #efc48513, inset 0 1px 0 #fff3dd12;
+  opacity: 0;
+  transform: translateY(7px) scale(.96);
+  transition: opacity .43s ease, transform .65s cubic-bezier(.21,.88,.26,1.04);
+}
+.locator-layer.visible .locator-wire { opacity: 1; }
+.locator-layer.visible .locator-card { opacity: 1; pointer-events: auto; transform: none; }
+.locator-dismiss {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  border-radius: 50%;
+  color: #d4c0a7;
+}
+.locator-dismiss svg { width: 18px; height: 18px; }
+.locator-dismiss:focus-visible { outline-offset: -2px; }
+@media (hover: hover) {
+  .locator-dismiss:hover { background: #ffd59817; color: #fff5e6; }
+}
+#locator-title {
+  margin: 0 30px 5px 0;
+  font: 400 26px/1.08 var(--serif);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+#locator-title:focus { outline: none; }
+.locator-author { margin: 0; color: #ddc9b0; font-size: 13px; line-height: 1.25; }
+.locator-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .8fr) minmax(0, .95fr);
+  gap: 8px;
+  border-top: 1px solid #f0ce9e29;
+  border-bottom: 1px solid #f0ce9e29;
+  margin: 14px 0 12px;
+  padding: 12px 0;
+}
+.locator-meta dt {
+  margin: 0 0 5px;
+  color: #c8aa87;
+  font-size: 10px;
+  line-height: 1.2;
+}
+.locator-meta dd { margin: 0; font-size: 12px; line-height: 1.28; overflow-wrap: anywhere; }
+.locator-location {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #d6b58d;
+}
+.locator-location svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.locator-location strong, .locator-location span { display: block; }
+.locator-location strong { color: #f2d4aa; font-weight: 600; margin-bottom: 3px; }
+@media (max-height: 430px) and (orientation: landscape) {
+  .locator-card { padding: 13px; }
+  #locator-title { font-size: 23px; }
+  .locator-meta { margin: 10px 0 8px; padding: 8px 0; }
+}
+@media (max-width: 480px) {
+  .locator-card { padding: 14px 16px; }
+  #locator-title { font-size: 25px; }
+  .locator-meta { margin: 11px 0 9px; padding: 10px 0; }
+}

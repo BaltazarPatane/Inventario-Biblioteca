@@ -1,5 +1,4 @@
-// Interfaz de búsqueda. Las consultas y los resultados se conectarán al
-// inventario en una etapa posterior; aquí sólo se controla el estado visual.
+// Buscador del catálogo de demostración. No depende todavía de un servidor.
 (() => {
   const library = document.querySelector('.library');
   const stage = library.querySelector('.stage');
@@ -13,6 +12,8 @@
   const slider = root.querySelector('.filter-slider');
   const chips = [...group.querySelectorAll('.filter-chip')];
   const veil = library.querySelector('.search-veil');
+  const resultsList = root.querySelector('.results-list');
+  const status = root.querySelector('.results-status');
   let activeChip = chips[0];
   let isOpen = false;
 
@@ -29,19 +30,67 @@
     dismiss.setAttribute('aria-label', input.value ? 'Limpiar búsqueda' : 'Cerrar búsqueda');
   }
 
+  function renderResults() {
+    const books = findDemoBooks(input.value, activeChip.dataset.filter);
+    const fragment = document.createDocumentFragment();
+    status.textContent = books.length ? `${books.length} ${books.length === 1 ? 'libro' : 'libros'}` : 'No se encontraron libros';
+    books.forEach(book => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'book-result';
+      button.dataset.book = book.id;
+      const info = document.createElement('span');
+      info.className = 'book-result-info';
+      const name = document.createElement('strong');
+      name.textContent = book.nombre;
+      const author = document.createElement('span');
+      author.textContent = book.autor;
+      const tags = document.createElement('small');
+      tags.textContent = [book.genero, book.idioma, book.formato].join(' · ');
+      info.append(name, author, tags);
+      const where = document.createElement('span');
+      where.className = 'book-result-location';
+      where.textContent = libraryNames[book.biblioteca];
+      const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      arrow.setAttribute('viewBox', '0 0 24 24');
+      arrow.setAttribute('aria-hidden', 'true');
+      const chevron = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      chevron.setAttribute('d', 'm9 5 7 7-7 7');
+      arrow.append(chevron);
+      button.append(info, where, arrow);
+      button.addEventListener('click', () => {
+        closeSearch(false);
+        locateBook(book);
+      });
+      fragment.append(button);
+    });
+    resultsList.replaceChildren(fragment);
+    resultsList.scrollTop = 0;
+  }
+
+  function fitResults() {
+    const viewport = window.visualViewport;
+    root.style.setProperty('--visible-bottom', (viewport
+      ? Math.min(library.clientHeight, viewport.height + viewport.offsetTop - library.getBoundingClientRect().top)
+      : library.clientHeight) + 'px');
+  }
+
   function selectChip(chip) {
     activeChip = chip;
     chips.forEach(button => button.setAttribute('aria-pressed', String(button === chip)));
     placeSlider();
+    renderResults();
   }
 
   function openSearch() {
-    if (library.classList.contains('expanded')) return;
+    if (library.classList.contains('expanded') || library.classList.contains('routing')) return;
     if (isOpen) {
       input.focus({ preventScroll: true });
       return;
     }
     isOpen = true;
+    renderResults();
+    fitResults();
     placeSlider();
     library.classList.add('searching');
     root.classList.add('is-open');
@@ -55,13 +104,14 @@
     updateDismiss();
   }
 
-  function closeSearch() {
+  function closeSearch(restoreFocus = true) {
     if (!isOpen) return;
     isOpen = false;
     root.classList.remove('is-open');
     library.classList.remove('searching');
     trigger.setAttribute('aria-expanded', 'false');
-    trigger.focus({ preventScroll: true });
+    if (restoreFocus) trigger.focus({ preventScroll: true });
+    else document.activeElement?.blur();
     input.inert = true;
     dismiss.inert = true;
     drawer.inert = true;
@@ -76,13 +126,17 @@
     if (input.value) {
       input.value = '';
       updateDismiss();
+      renderResults();
       input.focus({ preventScroll: true });
     } else closeSearch();
   });
-  veil.addEventListener('click', closeSearch);
-  input.addEventListener('input', updateDismiss);
+  veil.addEventListener('click', () => closeSearch());
+  input.addEventListener('input', () => { updateDismiss(); renderResults(); });
   input.addEventListener('keydown', event => {
-    if (event.key === 'Enter') event.preventDefault();
+    if (event.key === 'Enter' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      resultsList.querySelector('.book-result')?.focus({ preventScroll: true });
+    }
   });
   chips.forEach(chip => {
     // No ocultar el teclado al alternar filtros con el campo enfocado.
@@ -117,5 +171,10 @@
     }
   });
   new ResizeObserver(placeSlider).observe(group);
+  new ResizeObserver(fitResults).observe(library);
+  window.visualViewport?.addEventListener('resize', fitResults);
+  window.visualViewport?.addEventListener('scroll', fitResults);
   placeSlider();
+  fitResults();
+  renderResults();
 })();

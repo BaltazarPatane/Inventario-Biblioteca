@@ -72,12 +72,12 @@ function render() {
   }
 }
 
-function slideTo(next) {
+function slideTo(next, onDone) {
   cancelAnimationFrame(frame);
   destination = next;
   const start = position;
   const delta = destination - start;
-  const duration = reducedMotion.matches ? 0 : Math.min(640, 250 + 360 * Math.abs(delta));
+  const duration = reducedMotion.matches || Math.abs(delta) < .001 ? 0 : Math.min(640, 250 + 360 * Math.abs(delta));
   const started = performance.now();
 
   function tick(now) {
@@ -85,17 +85,19 @@ function slideTo(next) {
     position = start + delta * (1 - (1 - t) ** 4 * (1 + 4 * t));
     render();
     if (t < 1) frame = requestAnimationFrame(tick);
+    else onDone?.();
   }
   tick(started);
 }
 
 function step(direction) {
-  if (expanded || drag || library.classList.contains('searching')) return;
+  if (expanded || drag || library.classList.contains('searching') || library.classList.contains('routing')) return;
   slideTo(destination + direction);
 }
 
 function selectZone(zone) {
   if (zone && (!expanded || !zoneGroups[active].contains(zone))) return;
+  window.bookLocator?.hide();
   const next = selectedZone === zone ? null : zone;
   selectedZone?.setAttribute('aria-pressed', 'false');
   selectedZone = next;
@@ -131,6 +133,26 @@ function setExpanded(open) {
   focusTarget.focus({ preventScroll: true });
 }
 
+// Busca el mueble en el carrusel circular, lo lleva al centro y reutiliza
+// la misma ampliación y el mismo polígono de la navegación manual.
+function locateBook(book) {
+  const index = shelves.findIndex(shelf => shelf.dataset.library === book.biblioteca);
+  if (index < 0 || expanded || library.classList.contains('routing')) return;
+  const zone = [...zoneGroups[index].querySelectorAll('.zone')]
+    .find(item => item.dataset.zone === book.estante);
+  if (!zone) return;
+  library.classList.add('routing');
+  stage.inert = true;
+  searchRoot.inert = true;
+  slideTo(Math.round(position + distanceTo(index)), () => {
+    setExpanded(true);
+    selectZone(zone);
+    stage.inert = false;
+    library.classList.remove('routing');
+    window.bookLocator.show(book, zone, shelves[index]);
+  });
+}
+
 stage.addEventListener('click', event => {
   if (event.detail && suppressClick) return;
   if (expanded) {
@@ -148,8 +170,15 @@ stage.addEventListener('click', event => {
 closeButton.addEventListener('click', () => setExpanded(false));
 document.addEventListener('keydown', event => {
   if (event.altKey || event.metaKey || event.ctrlKey || drag || event.defaultPrevented ||
-      library.classList.contains('searching') || searchRoot.contains(event.target)) return;
-  if (event.key === 'Escape') setExpanded(false);
+      library.classList.contains('searching') || library.classList.contains('routing') ||
+      searchRoot.contains(event.target)) return;
+  if (event.key === 'Escape') {
+    if (window.bookLocator?.isOpen()) {
+      window.bookLocator.hide(true);
+      return;
+    }
+    setExpanded(false);
+  }
   const zone = event.target.closest?.('.zone');
   if (expanded && zone && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();

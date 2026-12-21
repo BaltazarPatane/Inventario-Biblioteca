@@ -1,10 +1,8 @@
 const library = document.querySelector('.library');
 const stage = library.querySelector('.stage');
 const shelves = [...stage.querySelectorAll('.shelf')];
-const navigation = library.querySelector('nav');
-const number = navigation.querySelector('.number');
 const heading = library.querySelector('h2');
-const openButton = library.querySelector('.open');
+const searchButton = library.querySelector('.search');
 const closeButton = library.querySelector('.close');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -15,7 +13,6 @@ let frame = 0;
 let drag = null;
 let suppressClick = false;
 let expanded = false;
-let returnFocus;
 
 function wrap(value) {
   return (value % shelves.length + shelves.length) % shelves.length;
@@ -45,8 +42,6 @@ function render() {
   if (shelves.includes(document.activeElement) && document.activeElement.matches(':focus-visible')) {
     shelves[active].focus({ preventScroll: true });
   }
-  number.textContent = String(active + 1).padStart(2, '0');
-  navigation.style.setProperty('--page', active);
   heading.textContent = shelves[active].getAttribute('aria-label');
   if (!reducedMotion.matches) {
     heading.animate([
@@ -81,7 +76,6 @@ function step(direction) {
 function setExpanded(open) {
   if (expanded === open) return;
   if (open) {
-    returnFocus = document.activeElement;
     cancelAnimationFrame(frame);
     position = Math.round(position);
     destination = position;
@@ -93,11 +87,9 @@ function setExpanded(open) {
     shelf.inert = open && active !== index;
     shelf.setAttribute('aria-pressed', String(open && active === index));
   });
-  navigation.inert = open;
-  openButton.inert = open;
+  searchButton.inert = open;
   closeButton.inert = !open;
-  const origin = returnFocus === openButton ? openButton : shelves[active];
-  const focusTarget = open ? closeButton : origin;
+  const focusTarget = open ? closeButton : shelves[active];
   focusTarget.focus({ preventScroll: true });
 }
 
@@ -113,16 +105,15 @@ stage.addEventListener('click', event => {
   else slideTo(Math.round(position + distanceTo(index)));
 });
 
-navigation.querySelector('.prev').addEventListener('click', () => step(-1));
-navigation.querySelector('.next').addEventListener('click', () => step(1));
-openButton.addEventListener('click', () => setExpanded(true));
 closeButton.addEventListener('click', () => setExpanded(false));
 document.addEventListener('keydown', event => {
   if (event.altKey || event.metaKey || event.ctrlKey || drag) return;
   if (event.key === 'Escape') setExpanded(false);
   if (event.key === 'Enter' && document.activeElement === document.body) setExpanded(!expanded);
-  if (event.key === 'ArrowRight') step(1);
-  if (event.key === 'ArrowLeft') step(-1);
+  if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+    event.preventDefault();
+    step(event.key === 'ArrowRight' ? 1 : -1);
+  }
 });
 
 // El mismo gesto funciona con mouse, lápiz o dedo. Un toque corto queda
@@ -130,14 +121,15 @@ document.addEventListener('keydown', event => {
 stage.addEventListener('pointerdown', event => {
   if (!event.isPrimary || event.button !== 0) return;
   suppressClick = false;
-  if (expanded) return;
   const shelf = event.target.closest('.shelf');
   const target = shelf || stage;
   target.setPointerCapture(event.pointerId);
-  shelf?.classList.add('pressed');
+  if (!expanded) shelf?.classList.add('pressed');
   drag = {
     id: event.pointerId,
     startX: event.clientX,
+    startY: event.clientY,
+    axis: null,
     lastX: event.clientX,
     lastTime: event.timeStamp,
     velocity: 0,
@@ -149,14 +141,20 @@ stage.addEventListener('pointerdown', event => {
 stage.addEventListener('pointermove', event => {
   if (drag?.id !== event.pointerId) return;
   const dx = event.clientX - drag.startX;
-  if (!suppressClick) {
-    if (Math.abs(dx) < 7) return;
-    cancelAnimationFrame(frame);
+  const dy = event.clientY - drag.startY;
+  if (!drag.axis) {
+    if (Math.hypot(dx, dy) < 8) return;
+    // Fija la dirección una sola vez. Un gesto vertical no mueve el
+    // carrusel ni se convierte en un toque accidental al soltar el dedo.
+    drag.axis = !expanded && Math.abs(dx) >= Math.abs(dy) ? 'horizontal' : 'ignored';
     suppressClick = true;
-    drag.origin = position;
     drag.shelf?.classList.remove('pressed');
+    if (drag.axis !== 'horizontal') return;
+    cancelAnimationFrame(frame);
+    drag.origin = position;
     library.classList.add('dragging');
   }
+  if (drag.axis !== 'horizontal') return;
   const elapsed = Math.max(1, event.timeStamp - drag.lastTime);
   drag.velocity = (drag.lastX - event.clientX) / elapsed;
   drag.lastX = event.clientX;
@@ -169,7 +167,8 @@ function release(event) {
   if (drag?.id !== event.pointerId) return;
   drag.shelf?.classList.remove('pressed');
   library.classList.remove('dragging');
-  if (suppressClick) {
+  if (event.type !== 'pointerup') suppressClick = true;
+  if (drag.axis === 'horizontal') {
     const flick = event.type === 'pointerup' && event.timeStamp - drag.lastTime < 90;
     const inertia = flick ? Math.max(-.45, Math.min(.45, drag.velocity * 125 / drag.stride)) : 0;
     slideTo(Math.round(position + inertia));
@@ -221,3 +220,4 @@ new ResizeObserver(() => {
 }).observe(library);
 
 render();
+

@@ -80,6 +80,18 @@ window.inventory = (() => {
     stepText.textContent = expanded ? 'Elegí el estante de destino' : 'Elegí una librería';
   }
 
+  // Al girar el celular la barra puede quedar sobre el primer estante.
+  // Desplazar el mueble sólo lo necesario y reservar espacio para su base.
+  function fitTransfer() {
+    if (!pending) return;
+    const height = library.clientHeight;
+    const top = bar.offsetTop + bar.offsetHeight + 10;
+    const available = Math.min(height * .8, height - top - 14);
+    library.style.setProperty('--transfer-top', top + 'px');
+    library.style.setProperty('--transfer-shift', Math.max(0, top - (height - available) / 2) + 'px');
+    library.style.setProperty('--transfer-zoom', available / shelves[0].offsetHeight);
+  }
+
   function startTransfer(draft) {
     pending = draft;
     editor.close();
@@ -87,6 +99,7 @@ window.inventory = (() => {
     bar.hidden = false;
     library.classList.add('transferring');
     setExpanded(false);
+    fitTransfer();
   }
 
   function endTransfer() {
@@ -171,6 +184,9 @@ window.inventory = (() => {
   cancelButton.addEventListener('click', cancel);
   window.visualViewport?.addEventListener('resize', fitEditor);
   window.visualViewport?.addEventListener('scroll', fitEditor);
+  const transferResize = new ResizeObserver(fitTransfer);
+  transferResize.observe(library);
+  transferResize.observe(bar);
   catalog.ready.then(refreshMarkers);
 
   return { edit, updateStep, cancel, moveTo,

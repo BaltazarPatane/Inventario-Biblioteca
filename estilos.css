@@ -1078,6 +1078,15 @@ h2 {
 
 /* Se conserva el carrusel y se reemplaza sólo su cabecera al transferir. */
 .transferring header, .transferring .close, .transferring .search-root { visibility: hidden; }
+.transferring.expanded .shelves {
+  transform: translateY(calc(-50% + var(--transfer-shift, 0px)));
+}
+.transferring.expanded .shelf[data-expanded="true"] .model {
+  transform: scale(min(var(--zoom), var(--transfer-zoom, 2)));
+}
+@media (orientation: landscape) {
+  .transferring { --mid: max(43.7svh, calc(var(--transfer-top, 0px) + var(--height) / 2)); }
+}
 .transfer-bar {
   position: absolute;
   z-index: 5;

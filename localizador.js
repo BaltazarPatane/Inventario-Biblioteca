@@ -13,6 +13,7 @@
   let current = null;
   let revealTimer = 0;
   let layoutFrame = 0;
+  let followUntil = 0;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(Math.max(min, max), value));
 
@@ -71,7 +72,8 @@
   function updateConnection() {
     if (!current?.geometry) return;
     const { zone } = current;
-    const { origin, side, right, top, bottomY, cardLeft, cardWidth, cardHeight } = current.geometry;
+    const { side, right, top, bottomY, cardLeft, cardWidth, cardHeight } = current.geometry;
+    const origin = library.getBoundingClientRect();
     const rect = zone.getBoundingClientRect();
     // La diana se sitúa en el interior de la sección resaltada.
     const x = rect.left - origin.left + rect.width / 2;
@@ -97,15 +99,39 @@
     });
   }
 
-  function followAnimation() {
-    cancelAnimationFrame(layoutFrame);
-    const until = performance.now() + (motion.matches ? 0 : 800);
+  function followAnimation(duration = 860) {
+    followUntil = Math.max(followUntil, performance.now() + (motion.matches ? 0 : duration));
+    if (layoutFrame) return;
     function tick(now) {
+      layoutFrame = 0;
       if (!current) return;
       updateConnection();
-      if (now < until) layoutFrame = requestAnimationFrame(tick);
+      if (now < followUntil) layoutFrame = requestAnimationFrame(tick);
     }
     layoutFrame = requestAnimationFrame(tick);
+  }
+
+  function reveal() {
+    if (!current || layer.classList.contains('visible')) return;
+    updateConnection();
+    layer.classList.add('visible');
+    card.inert = false;
+    title.focus({ preventScroll: true });
+    // Un navegador puede arrancar la transición CSS después del temporizador
+    // JS. Continuamos siguiendo la geometría real tras mostrar la ficha.
+    followAnimation(1000);
+  }
+
+  function onTransform(event) {
+    if (!current || event.propertyName !== 'transform') return;
+    if (event.target !== current.shelf.querySelector('.model') &&
+        !event.target.classList.contains('shelves')) return;
+    updateConnection();
+    followAnimation(event.type === 'transitionend' ? 160 : 900);
+    // El último cuadro de la transición debe recalcularse, no estimarse.
+    if (event.type === 'transitionend' && event.target === current.shelf.querySelector('.model')) {
+      reveal();
+    }
   }
 
   function show(book, zone, shelf) {
@@ -122,13 +148,8 @@
     library.classList.add('locating');
     zone.classList.add('located-zone');
     layout();
-    revealTimer = setTimeout(() => {
-      if (!current || current.book !== book) return;
-      updateConnection();
-      layer.classList.add('visible');
-      card.inert = false;
-      title.focus({ preventScroll: true });
-    }, motion.matches ? 0 : 690);
+    // Fallback para movimientos reducidos o si no hay transición CSS.
+    revealTimer = setTimeout(reveal, motion.matches ? 0 : 1000);
   }
 
   function hide(restoreFocus = false) {
@@ -137,6 +158,8 @@
     current = null;
     clearTimeout(revealTimer);
     cancelAnimationFrame(layoutFrame);
+    layoutFrame = 0;
+    followUntil = 0;
     library.classList.remove('locating');
     layer.classList.remove('visible');
     card.inert = true;
@@ -146,6 +169,9 @@
     if (restoreFocus) zone.focus({ preventScroll: true });
   }
 
+  ['transitionrun', 'transitionstart', 'transitionend', 'transitioncancel'].forEach(type => {
+    library.addEventListener(type, onTransform);
+  });
   card.querySelector('.locator-dismiss').addEventListener('click', () => hide(true));
   // Recalcula cuando se gira la pantalla; la línea sigue la transición.
   const resize = new ResizeObserver(() => { if (current) layout(); });

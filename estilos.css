@@ -678,7 +678,7 @@ h2 {
   line-height: 1.2;
 }
 .results-list {
-  max-height: max(55px, min(385px, calc(var(--visible-bottom, 100svh) - var(--header-y) - 152px)));
+  max-height: max(55px, min(410px, calc(var(--visible-bottom, 100svh) - var(--header-y) - 152px)));
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -759,7 +759,7 @@ h2 {
   transform: scale(var(--locator-zoom, var(--zoom)));
 }
 .expanded .zone.located-zone {
-  fill: #ffe1a93f;
+  fill: #ffe1a929;
   stroke: #ffe5ae;
   stroke-opacity: 1;
   stroke-width: 2.8;

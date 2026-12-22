@@ -8,13 +8,13 @@
     <link rel="icon" href="imagenes/libro.svg" type="image/svg+xml">
     <link rel="preload" href="tipografia/fraunces.woff" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="imagenes/principal.webp" as="image">
-    <link rel="stylesheet" href="estilos.css?v=10">
+    <link rel="stylesheet" href="estilos.css?v=11">
     <script src="estantes.js?v=3" defer></script>
-    <script src="catalogo.js?v=5" defer></script>
+    <script src="catalogo.js?v=6" defer></script>
     <script src="lectura.js?v=1" defer></script>
     <script src="biblioteca.js?v=6" defer></script>
     <script src="localizador.js?v=5" defer></script>
-    <script src="busqueda.js?v=4" defer></script>
+    <script src="busqueda.js?v=5" defer></script>
     <script src="gestion.js?v=4" defer></script>
     <script src="camara.js?v=1" defer></script>
   </head>
@@ -110,8 +110,36 @@
               <button type="button" class="filter-chip" style="--i:4" data-filter="idioma" aria-pressed="false">Idioma</button>
               <button type="button" class="filter-chip" style="--i:5" data-filter="formato" aria-pressed="false">Formato</button>
             </div>
+            <div class="reading-filters">
+              <div class="reading-filter-bar">
+                <button type="button" class="filter-toggle" aria-expanded="false" aria-controls="filter-state">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12v17L12 16l-6 4.5Z"/></svg>
+                  <span>Estado de lectura</span>
+                  <svg class="filter-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <button type="button" class="filter-toggle" aria-expanded="false" aria-controls="filter-rating">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 8.5 22 9.5 16.9 14.4 18.1 21.4 12 18.1 5.9 21.4 7.1 14.4 2 9.5 9 8.5Z"/></svg>
+                  <span>Valoración personal</span>
+                  <svg class="filter-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+              </div>
+              <div class="filter-choices" inert>
+                <div class="filter-choices-inner">
+                  <div id="filter-state" role="group" aria-label="Estado de lectura">
+                    <button type="button" value="" aria-pressed="true">Todos</button>
+                  </div>
+                  <div id="filter-rating" role="group" aria-label="Valoración personal" hidden>
+                    <button type="button" value="" aria-pressed="true">Todas</button>
+                    <button type="button" value="0" aria-pressed="false">Sin valorar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
             <section class="search-results" aria-label="Resultados de búsqueda">
-              <p class="results-status" role="status" aria-live="polite"></p>
+              <div class="results-header">
+                <p class="results-status" role="status" aria-live="polite"></p>
+                <button class="filters-clear" type="button" hidden>Limpiar filtros</button>
+              </div>
               <div class="results-list"></div>
             </section>
           </div>

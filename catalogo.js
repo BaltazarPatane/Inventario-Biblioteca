@@ -144,10 +144,14 @@ const catalog = (() => {
     books = initialBooks.map((book, order) => withDefaults({ ...book, order, revision: 0 }));
   });
 
-  function search(query, filter = 'todo') {
+  function search(query, filter = 'todo', { estadoLectura, valoracion } = {}) {
     const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
     const fields = searchFields.includes(filter) ? [filter] : searchFields;
     return books.filter(book => {
+      if (estadoLectura != null && book.estadoLectura !== estadoLectura) return false;
+      // El cero representa los ejemplares sin valorar. Sólo null o undefined quitan el filtro.
+      if (valoracion != null && book.valoracion !== valoracion) return false;
+      if (!terms.length) return true;
       const text = fields.map(field => normalizeSearch(book[field])).join(' ');
       return terms.every(term => text.includes(term));
     });

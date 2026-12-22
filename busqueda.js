@@ -55,8 +55,92 @@ function bookRow(book, onSelect, editing = false) {
   const veil = library.querySelector('.search-veil');
   const resultsList = root.querySelector('.results-list');
   const status = root.querySelector('.results-status');
+  const clearFilters = root.querySelector('.filters-clear');
+  const choices = root.querySelector('.filter-choices');
+  const toggles = [...root.querySelectorAll('.filter-toggle')];
+  const stateGroup = root.querySelector('#filter-state');
+  const ratingGroup = root.querySelector('#filter-rating');
+  const filters = { estadoLectura: null, valoracion: null };
+  let expandedFilter = null;
   let activeChip = chips[0];
   let isOpen = false;
+
+  function addChoice(container, value, label, isRating = false) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = value;
+    button.setAttribute('aria-pressed', 'false');
+    button.textContent = isRating ? String(value) : label;
+    if (isRating) {
+      button.setAttribute('aria-label', label);
+      button.append(document.querySelector('#reading-star').content.cloneNode(true));
+    }
+    container.append(button);
+  }
+
+  for (const [value, label] of Object.entries(readingStates)) addChoice(stateGroup, value, label);
+  for (let n = 1; n <= 5; n++) addChoice(ratingGroup, n, n === 1 ? '1 estrella' : n + ' estrellas', true);
+
+  function expandFilter(toggle) {
+    expandedFilter = toggle;
+    choices.inert = !toggle;
+    for (const button of toggles) {
+      button.setAttribute('aria-expanded', String(button === toggle));
+    }
+    // Dejar el contenido visible durante la animación de cierre.
+    if (toggle) {
+      stateGroup.hidden = toggle.getAttribute('aria-controls') !== stateGroup.id;
+      ratingGroup.hidden = !stateGroup.hidden;
+    }
+  }
+
+  function choose(group, button) {
+    const value = button.value;
+    const active = value !== '';
+    if (group === stateGroup) filters.estadoLectura = active ? value : null;
+    else filters.valoracion = active ? Number(value) : null;
+    const toggle = toggles.find(item => item.getAttribute('aria-controls') === group.id);
+    const title = group.getAttribute('aria-label');
+    const label = button.getAttribute('aria-label') || button.textContent;
+    toggle.classList.toggle('filtered', active);
+    toggle.querySelector('span').textContent = active ? label : title;
+    toggle.setAttribute('aria-label', active ? title + ', ' + label : title);
+    for (const option of group.children) {
+      option.setAttribute('aria-pressed', String(option === button));
+    }
+  }
+
+  toggles.forEach(toggle => {
+    toggle.addEventListener('click', event => {
+      expandFilter(expandedFilter === toggle ? null : toggle);
+      if (expandedFilter && !event.detail) {
+        choices.querySelector('[role=group]:not([hidden]) [aria-pressed=true]').focus();
+      }
+    });
+  });
+  choices.addEventListener('click', event => {
+    const option = event.target.closest('button');
+    if (!option || !expandedFilter) return;
+    choose(option.parentElement, option);
+    expandedFilter.focus({ preventScroll: true });
+    expandFilter(null);
+    renderResults();
+  });
+  choices.addEventListener('keydown', event => {
+    const option = event.target.closest('button');
+    if (!option || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const options = [...option.parentElement.children];
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 :
+      (options.indexOf(option) + (event.key === 'ArrowRight' ? 1 : -1) + options.length) % options.length;
+    options[next].focus();
+  });
+  clearFilters.addEventListener('click', () => {
+    choose(stateGroup, stateGroup.firstElementChild);
+    choose(ratingGroup, ratingGroup.firstElementChild);
+    selectChip(chips[0]);
+    chips[0].focus({ preventScroll: true });
+  });
 
   function placeSlider() {
     // Medidas del layout, no los rectángulos animados de los botones.
@@ -72,7 +156,8 @@ function bookRow(book, onSelect, editing = false) {
   }
 
   function renderResults() {
-    const books = catalog.search(input.value, activeChip.dataset.filter);
+    const books = catalog.search(input.value, activeChip.dataset.filter, filters);
+    clearFilters.hidden = activeChip === chips[0] && filters.estadoLectura == null && filters.valoracion == null;
     const fragment = document.createDocumentFragment();
     status.textContent = books.length ? `${books.length} ${books.length === 1 ? 'libro' : 'libros'}` : 'No se encontraron libros';
     books.forEach(book => {
@@ -93,6 +178,7 @@ function bookRow(book, onSelect, editing = false) {
   }
 
   function selectChip(chip) {
+    expandFilter(null);
     activeChip = chip;
     chips.forEach(button => button.setAttribute('aria-pressed', String(button === chip)));
     placeSlider();
@@ -106,6 +192,7 @@ function bookRow(book, onSelect, editing = false) {
       return;
     }
     isOpen = true;
+    drawer.querySelector('.search-drawer-inner').scrollTop = 0;
     renderResults();
     fitResults();
     placeSlider();
@@ -124,6 +211,7 @@ function bookRow(book, onSelect, editing = false) {
   function closeSearch(restoreFocus = true) {
     if (!isOpen) return;
     isOpen = false;
+    expandFilter(null);
     root.classList.remove('is-open');
     library.classList.remove('searching');
     trigger.setAttribute('aria-expanded', 'false');
@@ -148,6 +236,7 @@ function bookRow(book, onSelect, editing = false) {
     } else closeSearch();
   });
   veil.addEventListener('click', () => closeSearch());
+  input.addEventListener('focus', () => expandFilter(null));
   input.addEventListener('input', () => { updateDismiss(); renderResults(); });
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === 'ArrowDown') {
@@ -177,6 +266,11 @@ function bookRow(book, onSelect, editing = false) {
     if (isOpen && event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
+      if (expandedFilter) {
+        expandedFilter.focus({ preventScroll: true });
+        expandFilter(null);
+        return;
+      }
       closeSearch();
     }
   });

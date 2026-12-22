@@ -29,7 +29,11 @@ function refreshMarkers() {
 window.inventory = (() => {
   const editor = document.querySelector('#book-editor');
   const form = editor.querySelector('form');
-  const note = editor.querySelector('.editor-note');
+  const transferHint = editor.querySelector('.editor-note');
+  const noteBox = editor.querySelector('.book-note');
+  const noteInput = form.elements.nota;
+  const noteCount = editor.querySelector('#note-count');
+  const noteTitle = editor.querySelector('.note-title');
   const error = editor.querySelector('.editor-error');
   const isbn = form.elements.isbn;
   const isbnEntry = bindISBN(editor, showChanges);
@@ -51,8 +55,21 @@ window.inventory = (() => {
     editor.style.setProperty('--visible-top', viewport.offsetTop + 'px');
   }
 
+  function updateNote() {
+    noteTitle.textContent = noteBox.open || noteInput.value.trim() ? 'Nota' : 'Agregar nota';
+    noteCount.textContent = noteInput.value.length + ' / ' + noteInput.maxLength;
+  }
+
+  noteBox.addEventListener('toggle', updateNote);
+  noteBox.querySelector('summary').addEventListener('click', () => {
+    requestAnimationFrame(() => {
+      if (noteBox.open && editor.open) noteBox.scrollIntoView({block: 'nearest'});
+    });
+  });
+
   function showChanges() {
-    note.hidden = !original.id || (!reading.changed(original) && isbn.value === (original.isbn || '') &&
+    transferHint.hidden = !original.id || (!reading.changed(original) && isbn.value === (original.isbn || '') &&
+      noteInput.value.trim() === (original.nota || '') &&
       searchFields.every(field => form.elements[field].value.trim() === original[field]));
     error.textContent = '';
   }
@@ -61,7 +78,7 @@ window.inventory = (() => {
     edit({ biblioteca, estante });
   }
 
-  function edit(book, draft = book) {
+  function edit(book, draft = book, focusNote = false) {
     original = book;
     const creating = !book.id;
     editor.classList.toggle('creating', creating);
@@ -72,6 +89,9 @@ window.inventory = (() => {
     review.hidden = true;
     isbnEntry.reset(book, draft);
     reading.fill(draft);
+    noteInput.value = draft.nota || '';
+    noteBox.open = focusNote || !!noteInput.value;
+    updateNote();
     const location = bookLocation(book);
     editor.querySelector('#editor-location').textContent = location.biblioteca + ' · ' + location.estante;
     const warning = editor.querySelector('.editor-warning');
@@ -88,6 +108,10 @@ window.inventory = (() => {
     editor.showModal();
     editor.scrollTop = 0;
     fitEditor();
+    if (focusNote) {
+      noteInput.focus({preventScroll: true});
+      noteBox.scrollIntoView({block: 'nearest'});
+    }
   }
 
   // Repetir una foto solo reemplaza sugerencias anteriores, nunca correcciones del usuario.
@@ -221,13 +245,14 @@ window.inventory = (() => {
     proposed.delete(event.target.name);
     if (['nombre', 'autor'].includes(event.target.name)) swap.hidden = true;
     isbnEntry.input(event.target);
+    if (event.target === noteInput) updateNote();
     if (['estadoLectura', 'pagina', 'valoracion'].includes(event.target.name)) reading.update();
     showChanges();
   });
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (saving) return;
-    const draft = { ...original, isbn: isbn.value, ...reading.values() };
+    const draft = { ...original, isbn: isbn.value, nota: noteInput.value.trim(), ...reading.values() };
     for (const field of searchFields) {
       const input = form.elements[field];
       draft[field] = input.value.trim();

@@ -1145,7 +1145,7 @@ h2 {
   font-size: 13px;
 }
 .editor-fields label:nth-child(-n+3) { grid-column: 1 / -1; }
-.editor-fields input, #isbn, #reading-page input {
+.editor-fields input, #isbn, #reading-page input, .book-note textarea {
   min-width: 0;
   width: 100%;
   font: inherit;
@@ -1159,7 +1159,7 @@ h2 {
   caret-color: var(--gold);
   transition: border-color .2s, box-shadow .2s;
 }
-.editor-fields input:focus, #isbn:focus, #reading-page input:focus {
+.editor-fields input:focus, #isbn:focus, #reading-page input:focus, .book-note textarea:focus {
   outline: none;
   border-color: #f0c88d;
   box-shadow: 0 0 0 3px #f0c88d15;
@@ -1330,6 +1330,69 @@ h2 {
 .rating-stars input:checked + .star-icon { animation: star-in .32s var(--ease); }
 @keyframes star-in { 50% { transform: scale(1.2); } }
 .rating-field ~ .editor-actions { margin-top: 12px; }
+.book-note { margin-top: 4px; border-top: 1px solid #f0ce9e29; }
+.book-note summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  list-style: none;
+  color: var(--gold);
+  font-size: 14px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.book-note summary::-webkit-details-marker { display: none; }
+.book-note summary:focus-visible { outline: 2px solid var(--gold); border-radius: 6px; }
+.book-note summary svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.65;
+}
+.book-note summary svg:last-child { margin-left: auto; }
+.book-note[open] summary svg:last-child { transform: rotate(180deg); }
+.book-note textarea {
+  display: block;
+  resize: none;
+  line-height: 1.35;
+  height: auto;
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+}
+.book-note textarea::placeholder { color: #c8b49caa; }
+.note-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #d4b99b;
+}
+#note-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.locator-note {
+  display: block;
+  width: 100%;
+  padding-left: 10px;
+  margin: 0 0 12px;
+  border-left: 2px solid #efc48585;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #ecdcc6;
+}
+.locator-note span:first-child { color: var(--gold); font-weight: 600; font-size: 12px; }
+.note-preview {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
 @media (hover: hover) {
   .reading-summary:hover, .rating-clear:hover { color: #ffe3b9; }
   .rating-stars label:hover .star-icon { transform: scale(1.12); }

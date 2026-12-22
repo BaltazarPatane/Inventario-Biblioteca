@@ -8,16 +8,16 @@
     <link rel="icon" href="imagenes/libro.svg" type="image/svg+xml">
     <link rel="preload" href="tipografia/fraunces.woff" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="imagenes/principal.webp" as="image">
-    <link rel="stylesheet" href="estilos.css?v=14">
+    <link rel="stylesheet" href="estilos.css?v=15">
     <script src="estantes.js?v=3" defer></script>
-    <script src="sincronizacion.js?v=1" defer></script>
-    <script src="catalogo.js?v=10" defer></script>
+    <script src="sincronizacion.js?v=2" defer></script>
+    <script src="catalogo.js?v=11" defer></script>
     <script src="isbn.js?v=2" defer></script>
     <script src="lectura.js?v=1" defer></script>
     <script src="biblioteca.js?v=7" defer></script>
-    <script src="localizador.js?v=7" defer></script>
+    <script src="localizador.js?v=8" defer></script>
     <script src="busqueda.js?v=7" defer></script>
-    <script src="gestion.js?v=7" defer></script>
+    <script src="gestion.js?v=8" defer></script>
     <script src="portada.js?v=1" defer></script>
     <script src="camara.js?v=3" defer></script>
   </head>
@@ -182,6 +182,10 @@
               <span class="reading-details"></span>
               <svg class="reading-pencil" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 15 12-12a2.8 2.8 0 0 1 4 4L8 19l-5 1 1-5ZM14 5l4 4M13 21h8"/></svg>
             </button>
+            <button class="locator-note" type="button" aria-haspopup="dialog" aria-controls="book-editor" hidden>
+              <span>Nota</span>
+              <span class="note-preview"></span>
+            </button>
             <div class="locator-location">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.1 7-12a7 7 0 0 0-14 0c0 5.9 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>
               <div><strong class="locator-library"></strong><span class="locator-shelf"></span></div>
@@ -294,6 +298,19 @@
           </div>
           <div class="rating-stars" role="radiogroup" aria-labelledby="rating-title"></div>
         </div>
+        <details class="book-note">
+          <summary>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9M10 11l8-8 3 3-8 8-4 1Z"/></svg>
+            <span class="note-title">Agregar nota</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <textarea name="nota" aria-label="Nota" aria-describedby="note-hint note-count"
+            maxlength="200" rows="3" placeholder="Escribí una nota breve…"></textarea>
+          <div class="note-footer">
+            <span id="note-hint">Visible en la biblioteca pública</span>
+            <span id="note-count">0 / 200</span>
+          </div>
+        </details>
         <p class="editor-note" hidden>Al transferir, los cambios se guardan cuando elegís el estante de destino.</p>
         <p class="editor-warning" hidden></p>
         <p class="editor-error" role="alert"></p>

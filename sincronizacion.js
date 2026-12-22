@@ -3,7 +3,7 @@ const librarySync = (() => {
   const url = 'https://pppbngpnsylbagtastgq.supabase.co/rest/v1/rpc/biblioteca_sincronizar';
   const apikey = 'sb_publishable_P9oojT4FqvAoWS1-5txMsw_ZGCwsu55';
   const fields = ['nombre','autor','genero','idioma','formato','isbn','biblioteca','estante',
-    'estadoLectura','pagina','valoracion'];
+    'estadoLectura','pagina','valoracion','nota'];
   const same = (a, b) => fields.every(field => (a[field] ?? null) === (b[field] ?? null));
   const queued = book => book.pending && !book.conflict && !book.invalid && !book.localOnly;
 
@@ -98,7 +98,8 @@ const librarySync = (() => {
       const location = bookLocation(book);
       return [book.nombre, book.autor, book.genero, book.idioma, book.formato, book.isbn,
         location.biblioteca, location.estante, readingStates[book.estadoLectura],
-        book.pagina && 'Pág. ' + book.pagina, book.valoracion ? book.valoracion + '/5' : 'Sin valorar']
+        book.pagina && 'Pág. ' + book.pagina, book.valoracion ? book.valoracion + '/5' : 'Sin valorar',
+        book.nota && 'Nota «' + book.nota + '»']
         .filter(Boolean).join(' · ');
     }
 

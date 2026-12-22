@@ -159,7 +159,7 @@ const catalog = (() => {
     const seed = original.get(book.id);
     book.base = seed ? 0 : null;
     book.localOnly = !seed || Object.keys(seed).some(key => book[key] !== seed[key]) ||
-      !!book.isbn || book.estadoLectura !== defaultReadingState || !!book.valoracion || !!book.pagina;
+      !!book.isbn || !!book.nota || book.estadoLectura !== defaultReadingState || !!book.valoracion || !!book.pagina;
     return book;
   }
 
@@ -254,7 +254,7 @@ const catalog = (() => {
       if (loading || sync || !navigator.onLine) return;
       loading = true;
       const script = document.createElement('script');
-      script.src = 'sincronizacion.js?v=1&reintento=1';
+      script.src = 'sincronizacion.js?v=2&reintento=1';
       script.onload = script.onerror = () => {
         loading = false;
         script.remove();
@@ -332,6 +332,11 @@ const catalog = (() => {
     }
     if (!draft.nombre?.trim()) throw new Error('Completá el nombre del libro.');
     for (const field of searchFields) updated[field] = draft[field]?.trim() || '';
+    // La nota es parte del ejemplar y queda fuera del índice de búsqueda.
+    if (Object.hasOwn(draft, 'nota')) updated.nota = draft.nota?.trim() || null;
+    if (updated.nota && Array.from(updated.nota).length > 200) {
+      throw new Error('La nota admite hasta 200 caracteres.');
+    }
     if (temporary && (!navigator.onLine || !sync)) {
       throw new Error('Sin almacenamiento local ni conexión. Volvé a conectarte para guardar.');
     }

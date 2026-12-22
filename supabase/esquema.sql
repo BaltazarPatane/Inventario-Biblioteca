@@ -57,6 +57,7 @@ create table biblioteca.libros (
   estado_lectura text not null default 'leido' check(estado_lectura in ('sinLeer','leyendo','leido')),
   pagina bigint check (pagina is null or (estado_lectura='leyendo' and pagina between 1 and 9007199254740991)),
   valoracion smallint not null default 0 check (valoracion between 0 and 5),
+  nota varchar(200),
   revision bigint not null default 0 check (revision>=0),
   version_anterior jsonb,
   creado_en timestamptz not null default now(),
@@ -76,9 +77,9 @@ revoke all on biblioteca.perfil,biblioteca.muebles,biblioteca.estantes,bibliotec
 revoke all on sequence biblioteca.libros_orden_seq from public,anon,authenticated;
 grant select(id) on biblioteca.perfil to anon;
 grant select on biblioteca.muebles,biblioteca.estantes,biblioteca.libros to anon;
-grant insert(id,nombre,autor,genero,idioma,formato,isbn,biblioteca,estante,estado_lectura,pagina,valoracion)
+grant insert(id,nombre,autor,genero,idioma,formato,isbn,biblioteca,estante,estado_lectura,pagina,valoracion,nota)
  on biblioteca.libros to anon;
-grant update(nombre,autor,genero,idioma,formato,isbn,biblioteca,estante,estado_lectura,pagina,valoracion,revision,actualizado_en,version_anterior)
+grant update(nombre,autor,genero,idioma,formato,isbn,biblioteca,estante,estado_lectura,pagina,valoracion,nota,revision,actualizado_en,version_anterior)
  on biblioteca.libros to anon;
 
 -- La función pública restringe el lote y valida cada revisión. Sin borrados ni escrituras REST directas.
@@ -114,12 +115,12 @@ begin
       anterior := (item->>'base')::bigint;
       if anterior is null then
         insert into biblioteca.libros
-          (id,nombre,autor,genero,idioma,formato,isbn,biblioteca,estante,estado_lectura,pagina,valoracion)
+          (id,nombre,autor,genero,idioma,formato,isbn,biblioteca,estante,estado_lectura,pagina,valoracion,nota)
         values (
           item->>'id', btrim(item->>'nombre'), coalesce(item->>'autor',''), coalesce(item->>'genero',''),
           coalesce(item->>'idioma',''), coalesce(item->>'formato',''), nullif(item->>'isbn',''),
           item->>'biblioteca', item->>'estante', coalesce(item->>'estadoLectura','leido'),
-          (item->>'pagina')::bigint, coalesce((item->>'valoracion')::smallint,0))
+          (item->>'pagina')::bigint, coalesce((item->>'valoracion')::smallint,0), nullif(btrim(item->>'nota'),''))
         on conflict (id) do nothing;
       else
         update biblioteca.libros as b set
@@ -129,6 +130,8 @@ begin
           formato=coalesce(item->>'formato',''), isbn=nullif(item->>'isbn',''),
           biblioteca=item->>'biblioteca', estante=item->>'estante',
           estado_lectura=item->>'estadoLectura', pagina=(item->>'pagina')::bigint,
+          -- Una pestaña anterior que no envíe la nota debe conservarla.
+          nota=case when item ? 'nota' then nullif(btrim(item->>'nota'),'') else b.nota end,
           valoracion=(item->>'valoracion')::smallint, revision=b.revision+1, actualizado_en=clock_timestamp()
         where b.id=item->>'id' and b.revision=anterior;
       end if;
@@ -144,7 +147,7 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object(
       'id',id,'nombre',nombre,'autor',autor,'genero',genero,'idioma',idioma,'formato',formato,
       'isbn',isbn,'biblioteca',biblioteca,'estante',estante,'estadoLectura',estado_lectura,
-      'pagina',pagina,'valoracion',valoracion,'order',orden,'revision',revision
+      'pagina',pagina,'valoracion',valoracion,'nota',nota,'order',orden,'revision',revision
     ) order by orden),'[]'::jsonb) into datos from biblioteca.libros;
   end if;
   return jsonb_build_object('version',version_actual,'libros',datos,'conflictos',conflictos,'invalidos',invalidos);

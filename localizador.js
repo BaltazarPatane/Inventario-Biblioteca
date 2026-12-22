@@ -14,6 +14,7 @@
   const add = card.querySelector('.section-add');
   const summary = card.querySelector('.book-summary');
   const readingButton = summary.querySelector('.reading-summary');
+  const noteButton = summary.querySelector('.locator-note');
   const dismiss = card.querySelector('.locator-dismiss');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let current = null;
@@ -158,9 +159,12 @@
     card.querySelector('.locator-library').textContent = location.biblioteca;
     card.querySelector('.locator-shelf').textContent = location.estante;
     const description = reading.describe(book, readingButton.querySelector('.reading-details'));
-    readingButton.setAttribute('aria-label', 'Editar lectura y valoración. ' + description);
+    readingButton.setAttribute('aria-label', 'Editar lectura, valoración y nota. ' + description);
     readingButton.onclick = () => window.inventory.edit(book);
     readingButton.dataset.book = book.id;
+    noteButton.hidden = !book.nota;
+    noteButton.querySelector('.note-preview').textContent = book.nota || '';
+    noteButton.onclick = () => window.inventory.edit(book, book, true);
     if (refreshing) {
       layout();
       if (!document.querySelector('dialog[open]')) readingButton.focus({ preventScroll: true });

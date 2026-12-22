@@ -1389,8 +1389,8 @@ h2 {
 #isbn-entry:not([hidden]) { animation: isbn-in .23s var(--ease); }
 @keyframes isbn-in { from { opacity: 0; transform: translateY(-5px); } }
 .isbn-count { color: #d6b58d; font-variant-numeric: tabular-nums; }
+.isbn-input { position: relative; grid-column: 1 / -1; min-width: 0; }
 #isbn {
-  grid-column: 1 / -1;
   padding-right: 45px;
   letter-spacing: .11em;
   font-variant-numeric: tabular-nums;
@@ -1407,6 +1407,44 @@ h2 {
   color: #d4c0a7;
 }
 .isbn-clear svg { width: 17px; height: 17px; }
+.isbn-feedback {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #dec6a7;
+  overflow-wrap: anywhere;
+}
+#isbn-status[data-state=busy]::before {
+  content: "";
+  display: inline-block;
+  vertical-align: -2px;
+  width: 10px;
+  height: 10px;
+  margin-right: 7px;
+  border: 1.5px solid #efc48542;
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: isbn-busy .75s linear infinite;
+}
+@keyframes isbn-busy { to { transform: rotate(1turn); } }
+#isbn-status[data-state=found] { color: #f3cf98; }
+#isbn-status[data-state=error] { color: #ffb59e; }
+.isbn-retry { color: var(--gold); min-height: 40px; flex: none; text-decoration: underline; }
+.isbn-formats, .camera-actions { display: flex; gap: 6px; margin-top: 9px; }
+.isbn-formats button, .camera-actions button, .camera-restart {
+  flex: 1 0 auto;
+  color: var(--gold);
+  border: 1px solid #edc28661;
+  border-radius: 11px;
+  font-size: 12px;
+  min-height: 40px;
+  background: #efc48509;
+}
+.isbn-formats button:active, .camera-actions button:active, .camera-restart:active { background: #efc48520; }
 #isbn-camera { width: min(480px, calc(100% - 28px)); padding: 21px; }
 #camera-title { font-size: 24px; margin-right: 30px; letter-spacing: -.025em; }
 #camera-description {
@@ -1424,6 +1462,27 @@ h2 {
   height: clamp(125px, 38dvh, 315px);
 }
 .camera-frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.camera-frame:has(.camera-guide[hidden]) { height: clamp(92px, 17dvh, 145px); }
+.camera-guide {
+  position: absolute;
+  left: 7%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 86%;
+  aspect-ratio: 2.45;
+  max-height: 79%;
+  border: 2px solid #ffdc9e;
+  border-radius: 12px;
+  box-shadow: 0 0 0 420px #07050175, inset 0 0 0 1px #36261559;
+}
+.camera-guide::after {
+  content: "";
+  position: absolute;
+  inset: 50% 4% auto;
+  height: 1px;
+  background: #f8ae51;
+  box-shadow: 0 0 4px #492b06aa;
+}
 .camera-status {
   position: absolute;
   inset: 0;
@@ -1436,12 +1495,29 @@ h2 {
   line-height: 1.4;
   color: #e6d5bf;
 }
-.camera-manual {
-  display: block;
-  margin: 10px auto -8px;
+.camera-hint {
+  margin: 12px 0;
+  text-align: center;
+  line-height: 1.4;
+  font-size: 13px;
+  color: #e8c69c;
+}
+.camera-actions button, .camera-restart {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 6px;
+  font-size: 13px;
   min-height: 44px;
-  color: var(--gold);
-  font-size: 14px;
+}
+.camera-restart { width: 100%; }
+.camera-photo svg { width: 18px; height: 18px; }
+@media (max-height: 475px) {
+  #isbn-camera { padding: 12px 16px; }
+  #camera-title { font-size: 19px; }
+  #camera-description, .camera-hint { font-size: 12px; margin: 7px 0; }
+  .camera-frame { height: 36dvh; }
 }
 @media (hover: hover) {
   .section-add:hover, .isbn-actions button:hover { background: #efc4851a; }

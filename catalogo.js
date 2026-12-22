@@ -87,6 +87,15 @@ function normalizeSearch(value) {
     .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+// El mismo control para el teclado, la cámara y la escritura en IndexedDB.
+function isbnError(code) {
+  if (typeof code !== 'string' || !/^\d{13}$/.test(code)) return 'Ingresá los 13 dígitos del ISBN.';
+  if (!/^97(8|9[1-9])/.test(code)) return 'Ese código no es un ISBN. Buscá el que empieza con 978 o 979.';
+  let sum = 0;
+  for (let i = 0; i < 13; i++) sum += Number(code[i]) * (i % 2 ? 3 : 1);
+  return sum % 10 ? 'El ISBN no es válido. Revisá los dígitos.' : '';
+}
+
 function bookLocation(book) {
   return {
     biblioteca: libraryNames[book.biblioteca],
@@ -147,11 +156,13 @@ const catalog = (() => {
   function search(query, filter = 'todo', { estadoLectura, valoracion } = {}) {
     const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
     const fields = searchFields.includes(filter) ? [filter] : searchFields;
+    const code = filter === 'todo' && terms.join('');
     return books.filter(book => {
       if (estadoLectura != null && book.estadoLectura !== estadoLectura) return false;
       // El cero representa los ejemplares sin valorar. Sólo null o undefined quitan el filtro.
       if (valoracion != null && book.valoracion !== valoracion) return false;
       if (!terms.length) return true;
+      if (code && book.isbn === code) return true;
       const text = fields.map(field => normalizeSearch(book[field])).join(' ');
       return terms.every(term => text.includes(term));
     });
@@ -199,8 +210,10 @@ const catalog = (() => {
       : { ...books[index], revision: draft.revision + 1 };
     updated.biblioteca = draft.biblioteca;
     updated.estante = draft.estante;
-    if (draft.isbn && !/^[0-9]{13}$/.test(draft.isbn)) {
-      throw new Error('Ingresá los 13 dígitos del ISBN.');
+    // Permitir que una ficha antigua conserve un código de prueba sin modificarlo.
+    if (draft.isbn && draft.isbn !== updated.isbn) {
+      const issue = isbnError(draft.isbn);
+      if (issue) throw new Error(issue);
     }
     if (draft.isbn) updated.isbn = draft.isbn;
     else delete updated.isbn;
@@ -232,6 +245,7 @@ const catalog = (() => {
 
   return {
     ready, search, save,
+    byISBN: (code, except) => books.find(book => book.isbn === code && book.id !== except),
     get temporary() { return temporary; },
     inZone: id => books.filter(book => book.estante === id)
   };

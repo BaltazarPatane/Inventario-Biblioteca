@@ -8,15 +8,16 @@
     <link rel="icon" href="imagenes/libro.svg" type="image/svg+xml">
     <link rel="preload" href="tipografia/fraunces.woff" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="imagenes/principal.webp" as="image">
-    <link rel="stylesheet" href="estilos.css?v=11">
+    <link rel="stylesheet" href="estilos.css?v=12">
     <script src="estantes.js?v=3" defer></script>
-    <script src="catalogo.js?v=6" defer></script>
+    <script src="catalogo.js?v=7" defer></script>
+    <script src="isbn.js?v=1" defer></script>
     <script src="lectura.js?v=1" defer></script>
     <script src="biblioteca.js?v=6" defer></script>
     <script src="localizador.js?v=5" defer></script>
     <script src="busqueda.js?v=5" defer></script>
-    <script src="gestion.js?v=4" defer></script>
-    <script src="camara.js?v=1" defer></script>
+    <script src="gestion.js?v=5" defer></script>
+    <script src="camara.js?v=2" defer></script>
   </head>
   <body>
     <template id="reading-star">
@@ -196,7 +197,7 @@
         </button>
         <h2 id="editor-title" tabindex="-1" autofocus>Editar libro</h2>
         <p id="editor-location"></p>
-        <div class="isbn-actions" hidden>
+        <div class="isbn-actions">
           <button type="button" class="isbn-scan" aria-haspopup="dialog" aria-controls="isbn-camera">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M6 8v8m3-8v8m3-8v8m2-8v8m4-8v8"/></svg>
             <span>Escanear<br>código ISBN</span>
@@ -209,11 +210,17 @@
         <div id="isbn-entry" hidden>
           <label for="isbn">Código ISBN</label>
           <span class="isbn-count" aria-hidden="true">0 / 13</span>
-          <input id="isbn" name="isbn" type="text" inputmode="numeric" maxlength="13"
-            pattern="[0-9]{13}" placeholder="13 dígitos" autocomplete="off" disabled>
-          <button type="button" class="isbn-clear" aria-label="Quitar código ISBN">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
-          </button>
+          <div class="isbn-input">
+            <input id="isbn" name="isbn" type="text" inputmode="numeric" enterkeyhint="search"
+              pattern="[0-9]{13}" placeholder="13 dígitos" aria-describedby="isbn-status" autocomplete="off" disabled>
+            <button type="button" class="isbn-clear" aria-label="Quitar código ISBN">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+            </button>
+          </div>
+          <div class="isbn-feedback">
+            <span id="isbn-status" role="status" aria-live="polite"></span>
+            <button class="isbn-retry" type="button" hidden>Reintentar</button>
+          </div>
         </div>
         <div class="editor-fields">
           <label>Nombre<input name="nombre" maxlength="200" required></label>
@@ -221,6 +228,11 @@
           <label>Género<input name="genero" maxlength="100" required></label>
           <label>Idioma<input name="idioma" maxlength="60" required></label>
           <label>Formato<input name="formato" maxlength="60" required></label>
+        </div>
+        <div class="isbn-formats" role="group" aria-label="Elegir formato" hidden>
+          <button type="button">Tapa blanda</button>
+          <button type="button">Tapa dura</button>
+          <button type="button">Bolsillo</button>
         </div>
         <fieldset class="reading-field">
           <legend>Estado de lectura</legend>
@@ -258,12 +270,22 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
       </button>
       <h2 id="camera-title">Escanear código ISBN</h2>
-      <p id="camera-description">Solo vista previa. La lectura del código todavía no está habilitada.</p>
+      <p id="camera-description">Centrá el código de barras dentro del marco. Dejá un poco de espacio a ambos lados.</p>
       <div class="camera-frame">
         <video autoplay playsinline muted aria-label="Vista previa de la cámara"></video>
+        <div class="camera-guide" aria-hidden="true" hidden></div>
         <p class="camera-status" role="status"></p>
       </div>
-      <button type="button" class="camera-manual">Ingresar código a mano</button>
+      <p class="camera-hint" role="status"></p>
+      <button type="button" class="camera-restart" hidden>Volver a la cámara</button>
+      <div class="camera-actions">
+        <button type="button" class="camera-photo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m5 19 5-5 3 3 4-5 4 4"/></svg>
+          Leer una foto
+        </button>
+        <input id="isbn-photo" type="file" accept="image/*" hidden>
+        <button type="button" class="camera-manual">Ingresar a mano</button>
+      </div>
     </dialog>
   </body>
 </html>

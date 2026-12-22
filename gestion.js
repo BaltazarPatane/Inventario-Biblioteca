@@ -74,7 +74,11 @@ window.inventory = (() => {
     reading.fill(draft);
     const location = bookLocation(book);
     editor.querySelector('#editor-location').textContent = location.biblioteca + ' · ' + location.estante;
-    editor.querySelector('.editor-warning').hidden = !catalog.temporary;
+    const warning = editor.querySelector('.editor-warning');
+    warning.hidden = !catalog.temporary && !book.localOnly;
+    warning.textContent = book.localOnly
+      ? 'Esta ficha está solo en este navegador. Si guardás los cambios, se compartirá en la biblioteca pública.'
+      : 'Este navegador bloqueó el almacenamiento local. Esperá a que se sincronice antes de cerrar.';
     for (const field of searchFields) {
       const input = form.elements[field];
       input.value = draft[field] || '';
@@ -247,6 +251,7 @@ window.inventory = (() => {
   transferResize.observe(library);
   transferResize.observe(bar);
   catalog.ready.then(refreshMarkers);
+  window.addEventListener('catalog-change', refreshMarkers);
 
   return { add, edit, updateStep, cancel, moveTo, scannedISBN: isbnEntry.scanned,
     manualISBN: isbnEntry.manual, readCover,

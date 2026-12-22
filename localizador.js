@@ -160,16 +160,19 @@
     const description = reading.describe(book, readingButton.querySelector('.reading-details'));
     readingButton.setAttribute('aria-label', 'Editar lectura y valoración. ' + description);
     readingButton.onclick = () => window.inventory.edit(book);
+    readingButton.dataset.book = book.id;
     if (refreshing) {
       layout();
-      readingButton.focus({ preventScroll: true });
+      if (!document.querySelector('dialog[open]')) readingButton.focus({ preventScroll: true });
       return;
     }
     present(zone, shelf, false);
   }
 
   function showShelf(zone, shelf, highlight, notice) {
-    hide();
+    const refreshing = current?.zone === zone && current.listing && !highlight;
+    const scroll = refreshing ? list.scrollTop : 0;
+    if (!refreshing) hide();
     const books = catalog.inZone(zone.dataset.zone);
     const count = books.length === 1 ? '1 libro' : `${books.length} libros`;
     label.textContent = `${libraryNames[shelf.dataset.library]} · ${count}`;
@@ -195,9 +198,20 @@
       }
       list.append(row);
     }
-    list.scrollTop = 0;
-    present(zone, shelf, true);
+    list.scrollTop = scroll;
+    if (refreshing) layout();
+    else present(zone, shelf, true);
   }
+
+  window.addEventListener('catalog-change', event => {
+    if (!current || window.inventory?.saving) return;
+    const {zone, shelf, listing} = current;
+    if (listing) return showShelf(zone, shelf);
+    if (!event.detail.includes(readingButton.dataset.book)) return;
+    const book = catalog.inZone(zone.dataset.zone).find(item => item.id === readingButton.dataset.book);
+    if (book) show(book, zone, shelf);
+    else hide(true);
+  });
 
   function present(zone, shelf, listing) {
     current = { zone, shelf, listing };

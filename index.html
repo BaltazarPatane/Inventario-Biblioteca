@@ -8,15 +8,16 @@
     <link rel="icon" href="imagenes/libro.svg" type="image/svg+xml">
     <link rel="preload" href="tipografia/fraunces.woff" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="imagenes/principal.webp" as="image">
-    <link rel="stylesheet" href="estilos.css?v=13">
+    <link rel="stylesheet" href="estilos.css?v=14">
     <script src="estantes.js?v=3" defer></script>
-    <script src="catalogo.js?v=8" defer></script>
+    <script src="sincronizacion.js?v=1" defer></script>
+    <script src="catalogo.js?v=9" defer></script>
     <script src="isbn.js?v=2" defer></script>
     <script src="lectura.js?v=1" defer></script>
-    <script src="biblioteca.js?v=6" defer></script>
-    <script src="localizador.js?v=6" defer></script>
-    <script src="busqueda.js?v=6" defer></script>
-    <script src="gestion.js?v=6" defer></script>
+    <script src="biblioteca.js?v=7" defer></script>
+    <script src="localizador.js?v=7" defer></script>
+    <script src="busqueda.js?v=7" defer></script>
+    <script src="gestion.js?v=7" defer></script>
     <script src="portada.js?v=1" defer></script>
     <script src="camara.js?v=3" defer></script>
   </head>
@@ -38,7 +39,17 @@
           <img src="imagenes/libro.svg" alt="" width="42" height="42">
           Mi biblioteca
         </h1>
+        <button id="sync-button" type="button" data-state="waiting" aria-label="Sincronizando" aria-controls="sync-dialog" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5.8 18.5a4.8 4.8 0 0 1-.7-9.54A7.1 7.1 0 0 1 18.7 10a4.3 4.3 0 0 1-.1 8.5H5.8Z"/>
+            <path class="sync-check" d="m9 12.7 2.1 2.1 4.1-4.6"/>
+            <path class="sync-wait" d="M8.5 13h.2m3.2 0h.2m3.2 0h.2"/>
+            <path class="sync-alert" d="M12 9v3.6m0 2.6v.1"/>
+            <path class="sync-slash" d="M3 3l18 18"/>
+          </svg>
+        </button>
       </header>
+      <button class="sync-notice" type="button" hidden></button>
 
       <div class="transfer-bar" hidden>
         <button type="button" class="transfer-back" aria-label="Cambiar de librería" hidden>
@@ -191,6 +202,30 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
       </button>
     </main>
+    <dialog id="sync-dialog" aria-labelledby="sync-title">
+      <button type="button" class="sync-close" aria-label="Cerrar sincronización">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+      <h2 id="sync-title">Sincronización</h2>
+      <p class="sync-status" role="status"></p>
+      <p>La biblioteca es pública. Quien abra el enlace puede ver, agregar y editar libros.</p>
+      <p class="sync-warning" hidden></p>
+      <section class="sync-conflict" hidden>
+        <strong>Este libro también cambió en otro navegador</strong>
+        <p>Elegí qué versión querés conservar en todos tus dispositivos.</p>
+        <strong>En este navegador</strong><p class="sync-here"></p>
+        <button type="button" data-keep="local">Usar esta versión</button>
+        <strong>En la biblioteca compartida</strong><p class="sync-there"></p>
+        <button type="button" data-keep="remote">Usar la versión compartida</button>
+      </section>
+      <section class="sync-legacy" hidden>
+        <strong>Fichas anteriores en este navegador</strong>
+        <p><span></span></p>
+        <p>Al compartirlas, también estarán disponibles en el enlace público.</p>
+        <button type="button" class="sync-share"></button>
+      </section>
+      <button class="sync-retry" type="button">Sincronizar ahora</button>
+    </dialog>
     <dialog id="book-editor" aria-labelledby="editor-title" aria-describedby="editor-location">
       <form autocomplete="off">
         <button type="button" class="locator-dismiss editor-dismiss" aria-label="Cerrar sin guardar">
@@ -260,7 +295,7 @@
           <div class="rating-stars" role="radiogroup" aria-labelledby="rating-title"></div>
         </div>
         <p class="editor-note" hidden>Al transferir, los cambios se guardan cuando elegís el estante de destino.</p>
-        <p class="editor-warning" hidden>Este navegador bloqueó el almacenamiento local. Los cambios se perderán al recargar.</p>
+        <p class="editor-warning" hidden></p>
         <p class="editor-error" role="alert"></p>
         <div class="editor-actions">
           <button type="submit" class="editor-save">Guardar cambios</button>

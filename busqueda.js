@@ -290,4 +290,9 @@ function bookRow(book, onSelect, editing = false) {
   placeSlider();
   fitResults();
   catalog.ready.then(renderResults);
+  window.addEventListener('catalog-change', () => {
+    const scroll = resultsList.scrollTop;
+    renderResults();
+    resultsList.scrollTop = scroll;
+  });
 })();

@@ -191,7 +191,7 @@ closeButton.addEventListener('click', () => setExpanded(false));
 document.addEventListener('keydown', event => {
   if (event.altKey || event.metaKey || event.ctrlKey || drag || event.defaultPrevented ||
       library.classList.contains('searching') || library.classList.contains('routing') ||
-      searchRoot.contains(event.target) || document.querySelector('#book-editor[open]') ||
+      searchRoot.contains(event.target) || document.querySelector('dialog[open]') ||
       window.inventory?.saving) return;
   if (event.key === 'Escape') {
     if (window.inventory?.moving && !expanded) return window.inventory.cancel();

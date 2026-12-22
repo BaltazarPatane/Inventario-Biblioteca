@@ -147,8 +147,61 @@ const catalog = (() => {
   let books = [];
   let temporary = false;
   const source = 'libros';
-  // Los libros previos se consideran leídos sin reescribir el inventario.
-  const withDefaults = book => ({ estadoLectura: defaultReadingState, valoracion: 0, ...book });
+  let sync;
+  const byOrder = (a,b) => a.order - b.order || a.id.localeCompare(b.id);
+  const original = new Map(initialBooks.map(book => [book.id, book]));
+
+  // En una instalación anterior puede haber altas o ediciones privadas.
+  // Se conservan en este navegador hasta que su dueño elija compartirlas.
+  function restore(row) {
+    const book = { estadoLectura: defaultReadingState, valoracion: 0, revision: 0, ...row };
+    if (Object.hasOwn(book, 'base')) return book;
+    const seed = original.get(book.id);
+    book.base = seed ? 0 : null;
+    book.localOnly = !seed || !librarySync.same(book, {
+      ...seed, estadoLectura: defaultReadingState, valoracion: 0
+    });
+    return book;
+  }
+
+  function replace(next) {
+    const before = new Map(books.map(book => [book.id, book]));
+    const changed = next.filter(book => before.get(book.id)?.revision !== book.revision);
+    books = next.sort(byOrder);
+    if (changed.length) {
+      window.dispatchEvent(new CustomEvent('catalog-change', {detail: changed.map(book => book.id)}));
+    }
+  }
+
+  // Releer y escribir en la misma transacción evita pisar cambios de otra
+  // pestaña mientras viajaba la petición. La red nunca bloquea IndexedDB.
+  function transact(change) {
+    if (temporary) {
+      replace(change(books));
+      return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(source, 'readwrite');
+      const store = tx.objectStore(source);
+      const read = store.getAll();
+      let next, failure;
+      read.onsuccess = () => {
+        try {
+          const current = read.result.map(restore);
+          const before = new Map(current.map(book => [book.id, book]));
+          next = change(current);
+          for (const book of next) {
+            if (before.get(book.id) !== book) store.put(book);
+          }
+        } catch (error) {
+          failure = error;
+          tx.abort();
+        }
+      };
+      tx.oncomplete = () => { replace(next); resolve(); };
+      tx.onabort = () => reject(failure || new Error('No se pudo guardar. Revisá el espacio disponible.'));
+    });
+  }
 
   function load() {
     return new Promise((resolve, reject) => {
@@ -176,7 +229,7 @@ const catalog = (() => {
         db.onversionchange = () => db.close();
         const read = db.transaction(source).objectStore(source).getAll();
         read.onsuccess = () => {
-          books = read.result.map(withDefaults).sort((a, b) => a.order - b.order);
+          books = read.result.map(restore).sort(byOrder);
           resolve();
         };
         read.onerror = () => reject(read.error);
@@ -187,7 +240,10 @@ const catalog = (() => {
   const ready = load().catch(() => {
     // Si el navegador bloquea IndexedDB, dejar explícito el modo temporal.
     temporary = true;
-    books = initialBooks.map((book, order) => withDefaults({ ...book, order, revision: 0 }));
+    books = initialBooks.map((book, order) => restore({ ...book, order }));
+  }).then(() => {
+    sync = librarySync.connect(() => books, transact, temporary);
+    sync.refresh();
   });
 
   function search(query, filter = 'todo', { estadoLectura, valoracion } = {}) {
@@ -202,32 +258,6 @@ const catalog = (() => {
       if (code && book.isbn && isbnKey(book.isbn) === code) return true;
       const text = fields.map(field => normalizeSearch(book[field])).join(' ');
       return terms.every(term => text.includes(term));
-    });
-  }
-
-  function write(book, revision) {
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction(source, 'readwrite');
-      const store = tx.objectStore(source);
-      let conflict = false;
-      if (revision === undefined) {
-        store.add(book);
-      } else {
-        const previous = store.get(book.id);
-        previous.onsuccess = () => {
-          // No sobrescribir una edición más reciente de otra pestaña.
-          if (previous.result?.revision !== revision) {
-            conflict = true;
-            tx.abort();
-            return;
-          }
-          store.put(book);
-        };
-      }
-      tx.oncomplete = resolve;
-      tx.onabort = () => reject(new Error(conflict
-        ? 'Este libro cambió en otra pestaña. Recargá la página antes de volver a editarlo.'
-        : 'No se pudo guardar. Revisá el espacio disponible y volvé a intentar.'));
     });
   }
 
@@ -247,8 +277,7 @@ const catalog = (() => {
       : { ...books[index], revision: draft.revision + 1 };
     updated.biblioteca = draft.biblioteca;
     updated.estante = draft.estante;
-    // Permitir que una ficha antigua conserve un código de prueba sin modificarlo.
-    if (draft.isbn && draft.isbn !== updated.isbn) {
+    if (draft.isbn) {
       const issue = isbnError(draft.isbn);
       if (issue) throw new Error(issue);
     }
@@ -273,8 +302,26 @@ const catalog = (() => {
     }
     if (!draft.nombre?.trim()) throw new Error('Completá el nombre del libro.');
     for (const field of searchFields) updated[field] = draft[field]?.trim() || '';
-    if (!temporary) await write(updated, draft.revision);
-    books[index] = updated;
+    if (temporary && !navigator.onLine) {
+      throw new Error('Sin almacenamiento local ni conexión. Volvé a conectarte para guardar.');
+    }
+    await transact(rows => {
+      const previous = rows.find(book => book.id === updated.id);
+      if (!creating && previous?.revision !== draft.revision) {
+        throw new Error('El libro cambió en otra pestaña. Volvé a abrir su ficha.');
+      }
+      if (previous?.conflict) {
+        throw new Error('Hay dos versiones. Tocá la nube para elegir cuál conservar antes de editar.');
+      }
+      // Una confirmación de la nube puede haber llegado mientras se editaba.
+      updated.base = previous?.base ?? null;
+      updated.order = previous?.order ?? updated.order;
+      updated.pending = true;
+      delete updated.localOnly;
+      delete updated.invalid;
+      return creating ? [...rows, updated] : rows.map(book => book === previous ? updated : book);
+    });
+    sync.refresh();
     return updated;
   }
 

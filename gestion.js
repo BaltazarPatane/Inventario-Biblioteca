@@ -60,8 +60,9 @@ window.inventory = (() => {
     noteCount.textContent = noteInput.value.length + ' / ' + noteInput.maxLength;
   }
 
-  noteBox.addEventListener('toggle', updateNote);
-  noteBox.querySelector('summary').addEventListener('click', () => {
+  // El HTML anterior puede seguir en caché durante una publicación.
+  noteBox?.addEventListener('toggle', updateNote);
+  noteBox?.querySelector('summary').addEventListener('click', () => {
     requestAnimationFrame(() => {
       if (noteBox.open && editor.open) noteBox.scrollIntoView({block: 'nearest'});
     });
@@ -69,7 +70,7 @@ window.inventory = (() => {
 
   function showChanges() {
     transferHint.hidden = !original.id || (!reading.changed(original) && isbn.value === (original.isbn || '') &&
-      noteInput.value.trim() === (original.nota || '') &&
+      (!noteInput || noteInput.value.trim() === (original.nota || '')) &&
       searchFields.every(field => form.elements[field].value.trim() === original[field]));
     error.textContent = '';
   }
@@ -89,9 +90,11 @@ window.inventory = (() => {
     review.hidden = true;
     isbnEntry.reset(book, draft);
     reading.fill(draft);
-    noteInput.value = draft.nota || '';
-    noteBox.open = focusNote || !!noteInput.value;
-    updateNote();
+    if (noteBox) {
+      noteInput.value = draft.nota || '';
+      noteBox.open = focusNote || !!noteInput.value;
+      updateNote();
+    }
     const location = bookLocation(book);
     editor.querySelector('#editor-location').textContent = location.biblioteca + ' · ' + location.estante;
     const warning = editor.querySelector('.editor-warning');
@@ -108,7 +111,7 @@ window.inventory = (() => {
     editor.showModal();
     editor.scrollTop = 0;
     fitEditor();
-    if (focusNote) {
+    if (focusNote && noteBox) {
       noteInput.focus({preventScroll: true});
       noteBox.scrollIntoView({block: 'nearest'});
     }
@@ -252,7 +255,8 @@ window.inventory = (() => {
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (saving) return;
-    const draft = { ...original, isbn: isbn.value, nota: noteInput.value.trim(), ...reading.values() };
+    const draft = { ...original, isbn: isbn.value, ...reading.values() };
+    if (noteInput) draft.nota = noteInput.value.trim();
     for (const field of searchFields) {
       const input = form.elements[field];
       draft[field] = input.value.trim();

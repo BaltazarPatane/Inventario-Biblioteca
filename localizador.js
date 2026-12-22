@@ -162,9 +162,11 @@
     readingButton.setAttribute('aria-label', 'Editar lectura, valoración y nota. ' + description);
     readingButton.onclick = () => window.inventory.edit(book);
     readingButton.dataset.book = book.id;
-    noteButton.hidden = !book.nota;
-    noteButton.querySelector('.note-preview').textContent = book.nota || '';
-    noteButton.onclick = () => window.inventory.edit(book, book, true);
+    if (noteButton) {
+      noteButton.hidden = !book.nota;
+      noteButton.querySelector('.note-preview').textContent = book.nota || '';
+      noteButton.onclick = () => window.inventory.edit(book, book, true);
+    }
     if (refreshing) {
       layout();
       if (!document.querySelector('dialog[open]')) readingButton.focus({ preventScroll: true });

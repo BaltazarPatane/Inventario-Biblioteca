@@ -33,6 +33,9 @@ window.inventory = (() => {
   const error = editor.querySelector('.editor-error');
   const isbn = form.elements.isbn;
   const isbnEntry = bindISBN(editor, showChanges);
+  const review = form.querySelector('.cover-review');
+  const swap = review.querySelector('.cover-swap');
+  const proposed = new Set();
   const bar = library.querySelector('.transfer-bar');
   const back = bar.querySelector('.transfer-back');
   const cancelButton = bar.querySelector('.transfer-cancel');
@@ -65,6 +68,8 @@ window.inventory = (() => {
     editor.querySelector('#editor-title').textContent = creating ? 'Añadir libro' : 'Editar libro';
     form.querySelector('.editor-save').textContent = creating ? 'Guardar libro' : 'Guardar cambios';
     form.querySelector('.editor-transfer').hidden = creating;
+    proposed.clear();
+    review.hidden = true;
     isbnEntry.reset(book, draft);
     reading.fill(draft);
     const location = bookLocation(book);
@@ -80,6 +85,36 @@ window.inventory = (() => {
     editor.scrollTop = 0;
     fitEditor();
   }
+
+  // Repetir una foto solo reemplaza sugerencias anteriores, nunca correcciones del usuario.
+  function readCover(book) {
+    if (!editor.open || saving) return;
+    for (const name of proposed) form.elements[name].value = '';
+    proposed.clear();
+    for (const name of ['nombre', 'autor', 'idioma']) {
+      const field = form.elements[name];
+      if (!book[name] || field.value.trim()) continue;
+      field.value = book[name].slice(0, field.maxLength);
+      field.setCustomValidity('');
+      proposed.add(name);
+    }
+    review.hidden = false;
+    review.querySelector('span').textContent = proposed.size
+      ? 'Revisá lo que leímos en la portada.' : 'Conservamos los datos que ya estaban completos.';
+    swap.hidden = !proposed.has('nombre') || !proposed.has('autor') || form.elements.nombre.value.length > form.elements.autor.maxLength;
+    showChanges();
+    review.scrollIntoView({block:'nearest'});
+  }
+
+  swap.addEventListener('click', () => {
+    const {nombre, autor, idioma} = form.elements;
+    [nombre.value, autor.value] = [autor.value, nombre.value];
+    if (proposed.has('idioma') || !idioma.value.trim()) {
+      idioma.value = coverReader.language(nombre.value);
+      proposed.add('idioma');
+    }
+    showChanges();
+  });
 
   function setSaving(busy) {
     saving = busy;
@@ -179,6 +214,8 @@ window.inventory = (() => {
 
   form.addEventListener('input', event => {
     event.target.setCustomValidity('');
+    proposed.delete(event.target.name);
+    if (['nombre', 'autor'].includes(event.target.name)) swap.hidden = true;
     isbnEntry.input(event.target);
     if (['estadoLectura', 'pagina', 'valoracion'].includes(event.target.name)) reading.update();
     showChanges();
@@ -190,7 +227,7 @@ window.inventory = (() => {
     for (const field of searchFields) {
       const input = form.elements[field];
       draft[field] = input.value.trim();
-      if (!draft[field]) {
+      if (input.required && !draft[field]) {
         input.setCustomValidity('Completá este campo.');
         input.reportValidity();
         return;
@@ -212,6 +249,7 @@ window.inventory = (() => {
   catalog.ready.then(refreshMarkers);
 
   return { add, edit, updateStep, cancel, moveTo, scannedISBN: isbnEntry.scanned,
+    manualISBN: isbnEntry.manual, readCover,
     get moving() { return !!pending; },
     get saving() { return saving; }
   };

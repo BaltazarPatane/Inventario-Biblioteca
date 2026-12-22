@@ -1372,11 +1372,25 @@ h2 {
   border-radius: 12px;
   transition: background .2s, scale .2s;
 }
-.isbn-actions button[aria-expanded="true"] {
+.isbn-actions button.has-code {
   background: #efc4851c;
   border-color: #edc286ba;
 }
 .isbn-actions button:active, .section-add:active { scale: .97; }
+.editor-fields small { color: #c8ae91; font-size: 12px; }
+.cover-review {
+  color: #edcfaa;
+  font-size: 14px;
+  line-height: 1.4;
+  margin: -3px 0 12px;
+}
+.cover-swap {
+  display: block;
+  min-height: 40px;
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 #isbn-entry {
   position: relative;
   display: grid;
@@ -1396,6 +1410,16 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 #isbn::placeholder { letter-spacing: normal; }
+.isbn-x {
+  position: absolute;
+  right: 45px;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--gold);
+}
 .isbn-clear {
   position: absolute;
   display: grid;
@@ -1462,6 +1486,12 @@ h2 {
   height: clamp(125px, 38dvh, 315px);
 }
 .camera-frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
+#isbn-camera:not(.cover-mode) .camera-frame:has(.camera-guide:not([hidden])) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--video-ratio, 1);
+  max-height: clamp(125px, 38dvh, 315px);
+}
 .camera-frame:has(.camera-guide[hidden]) { height: clamp(92px, 17dvh, 145px); }
 .camera-guide {
   position: absolute;
@@ -1513,6 +1543,30 @@ h2 {
 }
 .camera-restart { width: 100%; }
 .camera-photo svg { width: 18px; height: 18px; }
+#isbn-camera.cover-mode { width: min(420px, calc(100% - 28px)); }
+.cover-mode .camera-frame:has(.camera-guide:not([hidden])) {
+  width: min(100%, 38dvh);
+  aspect-ratio: 3/4;
+  height: auto;
+  margin-inline: auto;
+}
+.cover-mode .camera-guide {
+  inset: 4%;
+  transform: none;
+  width: auto;
+  aspect-ratio: auto;
+  max-height: none;
+  border-width: 1px;
+  border-radius: 5px;
+  box-shadow: 0 0 0 420px #07050155;
+}
+.cover-mode .camera-guide::after { display: none; }
+.camera-actions .camera-capture {
+  background: var(--gold);
+  color: #291e15;
+  font-weight: 600;
+}
+.camera-actions button:disabled { opacity: .55; cursor: progress; }
 @media (max-height: 475px) {
   #isbn-camera { padding: 12px 16px; }
   #camera-title { font-size: 19px; }

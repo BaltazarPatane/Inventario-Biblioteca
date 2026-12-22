@@ -11,7 +11,9 @@ function bookRow(book, onSelect, editing = false) {
   const author = document.createElement('span');
   author.textContent = book.autor;
   const tags = document.createElement('small');
-  tags.textContent = [book.genero, book.idioma, book.formato].join(' · ');
+  tags.textContent = [book.genero, book.idioma, book.formato].filter(Boolean).join(' · ');
+  author.hidden = !author.textContent;
+  tags.hidden = !tags.textContent;
   info.append(name, author, tags);
   const line = document.createElement('span');
   line.className = 'reading-details';
@@ -24,7 +26,7 @@ function bookRow(book, onSelect, editing = false) {
     where.textContent = libraryNames[book.biblioteca];
     button.append(where);
   } else {
-    button.setAttribute('aria-label', `Editar ${book.nombre}, de ${book.autor}. ${details}`);
+    button.setAttribute('aria-label', 'Editar ' + book.nombre + (book.autor ? ', de ' + book.autor : '') + '. ' + details);
     button.setAttribute('aria-haspopup', 'dialog');
   }
   const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

@@ -154,7 +154,7 @@
     const location = bookLocation(book);
     title.textContent = book.nombre;
     card.querySelector('.locator-author').textContent = book.autor;
-    card.querySelectorAll('[data-meta]').forEach(item => { item.textContent = book[item.dataset.meta]; });
+    card.querySelectorAll('[data-meta]').forEach(item => { item.textContent = book[item.dataset.meta] || '—'; });
     card.querySelector('.locator-library').textContent = location.biblioteca;
     card.querySelector('.locator-shelf').textContent = location.estante;
     const description = reading.describe(book, readingButton.querySelector('.reading-details'));

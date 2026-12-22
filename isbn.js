@@ -1,6 +1,14 @@
-// Consultas puntuales por ISBN. Sólo salen del navegador los dígitos del código.
+// Consultas puntuales por ISBN. Solo se envían los códigos del ejemplar.
 const isbnLookup = (() => {
-  const cache = new Map();
+  // Fichas bibliográficas verificadas que completan registros parciales de Open Library.
+  // Estas referencias no se agregan al inventario. OL35704721M solo indica «Antígona».
+  // https://www.haylibros.com/productos/antigona-edipo-rey-electra-edipo-en-colono-sofocles-isbn-8439540124-isbn-13-9788439540120/
+  const cache = new Map([
+    ['9788439540120', {
+      nombre: 'Antígona · Edipo rey · Electra · Edipo en Colono',
+      autor: 'Sófocles', idioma: 'Español'
+    }]
+  ]);
   let nextRequest = 0;
 
   const genres = [
@@ -68,11 +76,7 @@ const isbnLookup = (() => {
   }
 
   function matches(codes, code) {
-    return codes.some(value => {
-      const id = clean(value).replace(/[-\s]/g, '');
-      return id === code || (code.startsWith('978') && /^\d{9}[0-9Xx]$/.test(id)
-        && id.slice(0, 9) === code.slice(3, 12));
-    });
+    return codes.some(value => isbnKey(value) === code);
   }
 
   function fromSearch(data, code) {
@@ -91,7 +95,7 @@ const isbnLookup = (() => {
   }
 
   function fromDetails(data, code) {
-    const book = data['ISBN:' + code]?.details;
+    const book = isbnVariants(code).map(id => data['ISBN:' + id]?.details).find(Boolean);
     if (!book) return;
     const ids = [...list(book.isbn_13), ...list(book.isbn_10)];
     if (ids.length && !matches(ids, code)) return;
@@ -131,13 +135,15 @@ const isbnLookup = (() => {
     }
   }
 
-  async function find(code, signal, partial) {
-    if (isbnError(code)) throw new Error('invalid');
+  async function find(value, signal, partial) {
+    const ids = isbnVariants(value);
+    const code = ids[0];
+    if (!code) throw new Error('invalid');
     if (cache.has(code)) return cache.get(code);
     const fields = 'key,title,author_name,subject,editions,editions.title,editions.language,editions.isbn,editions.format';
     const sources = [
-      ['search.json?q=isbn:' + code + '&fields=' + fields + '&limit=1', fromSearch],
-      ['api/books?bibkeys=ISBN:' + code + '&format=json&jscmd=details', fromDetails]
+      ['search.json?q=isbn:' + ids.join('%20OR%20isbn:') + '&fields=' + fields + '&limit=2', fromSearch],
+      ['api/books?bibkeys=ISBN:' + ids.join(',ISBN:') + '&format=json&jscmd=details', fromDetails]
     ];
     let book = null;
     let failed = false;
@@ -175,8 +181,9 @@ function bindISBN(editor, changed) {
   const form = editor.querySelector('form');
   const isbn = form.elements.isbn;
   const entry = form.querySelector('#isbn-entry');
-  const manual = form.querySelector('.isbn-manual');
+  const scan = form.querySelector('.isbn-scan');
   const status = entry.querySelector('#isbn-status');
+  const addX = entry.querySelector('.isbn-x');
   const retry = entry.querySelector('.isbn-retry');
   const formats = form.querySelector('.isbn-formats');
   const automatic = new Set();
@@ -185,7 +192,7 @@ function bindISBN(editor, changed) {
 
   function show(visible) {
     entry.hidden = isbn.disabled = !visible;
-    manual.setAttribute('aria-expanded', String(visible));
+    scan.classList.toggle('has-code', visible);
   }
 
   function message(text = '', state = '') {
@@ -216,7 +223,7 @@ function bindISBN(editor, changed) {
     cancel();
     const code = isbn.value;
     if (!editor.open || isbnError(code)) return;
-    if (document.activeElement === isbn) isbn.blur();
+    if (document.activeElement === isbn && !/^97[89]\d{7}$/.test(code)) isbn.blur();
     const copy = catalog.byISBN(code, original.id);
     if (copy) {
       fill(copy);
@@ -228,7 +235,7 @@ function bindISBN(editor, changed) {
     lookup = new AbortController();
     const {signal} = lookup;
     const current = () => !signal.aborted && editor.open && isbn.value === code;
-    message('Buscando en Open Library…', 'busy');
+    message('Buscando la edición…', 'busy');
     try {
       const book = await isbnLookup.find(code, signal, partial => {
         if (current()) fill(partial);
@@ -243,7 +250,7 @@ function bindISBN(editor, changed) {
         message('El ISBN corresponde a «' + book.nombre + '». Conservamos el nombre que escribiste.', 'found');
       } else {
         const missing = searchFields.some(name => !form.elements[name].value.trim());
-        message(missing ? 'Revisá los datos y completá los campos vacíos.' : 'Datos encontrados. Revisalos antes de guardar.', 'found');
+        message(missing ? 'Encontramos algunos datos. Podés completar lo que falte.' : 'Datos encontrados. Revisalos antes de guardar.', 'found');
       }
     } catch {
       if (current()) message('No pudimos consultar el ISBN. Podés cargar los datos a mano.', 'retry');
@@ -251,11 +258,14 @@ function bindISBN(editor, changed) {
   }
 
   function update(run = true) {
-    const code = isbn.value.replace(/^\s*isbn(?:[- ]?13)?\s*:?/i, '').replace(/[\s\u2010-\u2015-]/g, '');
+    const code = cleanISBN(isbn.value);
     if (code !== isbn.value) isbn.value = code;
     const issue = code && code !== original.isbn ? isbnError(code) : '';
     isbn.setCustomValidity(issue);
-    entry.querySelector('.isbn-count').textContent = code.length + ' / 13';
+    const possiblePrefix = /^97[89]\d{7}$/.test(code);
+    addX.hidden = !/^\d{9}$/.test(code) || check10(code) !== 'X';
+    entry.querySelector('.isbn-count').textContent = code && !issue
+      ? 'ISBN-' + code.length : code.length ? code.length + ' de 10 o 13' : 'ISBN-10 o ISBN-13';
     if (code === lastCode) return;
     lastCode = code;
     cancel();
@@ -263,13 +273,16 @@ function bindISBN(editor, changed) {
     for (const field of automatic) form.elements[field].value = '';
     automatic.clear();
     formats.hidden = true;
-    if (!code) message('Al completar los 13 dígitos, buscamos los datos del libro.');
+    if (!code) message('Acepta guiones, espacios y una X final en el ISBN de 10.');
     else if (issue) {
-      if (code.length >= 13 || /\D/.test(code)) message(issue, 'error');
-      else message('La búsqueda empieza con el último dígito.');
+      if (code.length >= 13 || /\D/.test(code) || (code.length === 10 && !possiblePrefix)) message(issue, 'error');
+      else message('La búsqueda empieza al completar el ISBN.');
     } else if (run && code !== original.isbn) {
-      message('Buscando en Open Library…', 'busy');
-      timer = setTimeout(search, 260);
+      // Diez dígitos válidos también pueden ser el inicio de un ISBN-13.
+      // En ese caso no cerrar el teclado ni buscar mientras se sigue escribiendo.
+      if (possiblePrefix) message('Si el ISBN tiene 13 dígitos, seguí escribiendo.');
+      else message('Buscando la edición…', 'busy');
+      timer = setTimeout(search, possiblePrefix ? 1400 : 260);
     } else message();
   }
 
@@ -301,10 +314,15 @@ function bindISBN(editor, changed) {
     search();
   }
 
-  manual.addEventListener('click', () => {
+  function manual() {
     show(true);
     isbn.focus();
     isbn.select();
+  }
+  addX.addEventListener('click', () => {
+    if (addX.hidden) return;
+    isbn.value += 'X';
+    isbn.dispatchEvent(new Event('input', {bubbles:true}));
   });
   isbn.addEventListener('keydown', event => {
     if (event.key !== 'Enter') return;
@@ -317,7 +335,7 @@ function bindISBN(editor, changed) {
     isbn.value = '';
     update(false);
     show(false);
-    manual.focus();
+    scan.focus();
     changed();
   });
   formats.addEventListener('click', event => {
@@ -328,5 +346,5 @@ function bindISBN(editor, changed) {
   });
   retry.addEventListener('click', search);
   editor.addEventListener('close', () => { if (!editor.open) cancel(); });
-  return {reset, input, scanned, cancel};
+  return {reset, input, scanned, cancel, manual};
 }

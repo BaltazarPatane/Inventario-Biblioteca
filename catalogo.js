@@ -87,13 +87,50 @@ function normalizeSearch(value) {
     .toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
+// Conservar ceros iniciales y el dígito de control X de los ISBN-10.
+function cleanISBN(value) {
+  return String(value ?? '').trim().toUpperCase().replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/^ISBN(?:[- ]?(?:10|13)(?=[\s:]))?\s*:?\s*/, '').replace(/[\s-]/g, '');
+}
+
+function check13(body) {
+  let sum = 0;
+  for (let i = 0; i < 12; i++) sum += Number(body[i]) * (i % 2 ? 3 : 1);
+  return String((10 - sum % 10) % 10);
+}
+
+function check10(body) {
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += Number(body[i]) * (10 - i);
+  return '0123456789X'[(11 - sum % 11) % 11];
+}
+
 // El mismo control para el teclado, la cámara y la escritura en IndexedDB.
 function isbnError(code) {
-  if (typeof code !== 'string' || !/^\d{13}$/.test(code)) return 'Ingresá los 13 dígitos del ISBN.';
+  const invalid = 'El ISBN no es válido. Revisá los dígitos.';
+  if (typeof code === 'string' && /^\d{9}[\dX]$/.test(code)) {
+    return code === '0000000000' || check10(code) !== code[9] ? invalid : '';
+  }
+  if (typeof code !== 'string' || !/^\d{13}$/.test(code)) return 'Ingresá un ISBN de 10 o 13 caracteres. Solo el último del ISBN-10 puede ser X.';
   if (!/^97(8|9[1-9])/.test(code)) return 'Ese código no es un ISBN. Buscá el que empieza con 978 o 979.';
-  let sum = 0;
-  for (let i = 0; i < 13; i++) sum += Number(code[i]) * (i % 2 ? 3 : 1);
-  return sum % 10 ? 'El ISBN no es válido. Revisá los dígitos.' : '';
+  return check13(code) === code[12] ? '' : invalid;
+}
+
+// Una sola clave para buscar y detectar duplicados. El ejemplar conserva el número impreso.
+function isbnKey(value) {
+  const code = cleanISBN(value);
+  if (isbnError(code)) return '';
+  if (code.length === 13) return code;
+  const body = '978' + code.slice(0, 9);
+  return body + check13(body);
+}
+
+function isbnVariants(code) {
+  const key = isbnKey(code);
+  if (!key) return [];
+  if (!key.startsWith('978')) return [key];
+  const body = key.slice(3, 12);
+  return [key, body + check10(body)];
 }
 
 function bookLocation(book) {
@@ -156,13 +193,13 @@ const catalog = (() => {
   function search(query, filter = 'todo', { estadoLectura, valoracion } = {}) {
     const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
     const fields = searchFields.includes(filter) ? [filter] : searchFields;
-    const code = filter === 'todo' && terms.join('');
+    const code = filter === 'todo' && isbnKey(query);
     return books.filter(book => {
       if (estadoLectura != null && book.estadoLectura !== estadoLectura) return false;
       // El cero representa los ejemplares sin valorar. Sólo null o undefined quitan el filtro.
       if (valoracion != null && book.valoracion !== valoracion) return false;
       if (!terms.length) return true;
-      if (code && book.isbn === code) return true;
+      if (code && book.isbn && isbnKey(book.isbn) === code) return true;
       const text = fields.map(field => normalizeSearch(book[field])).join(' ');
       return terms.every(term => text.includes(term));
     });
@@ -234,10 +271,8 @@ const catalog = (() => {
     } else {
       delete updated.pagina;
     }
-    for (const field of searchFields) {
-      if (!draft[field]?.trim()) throw new Error('Completá todos los campos.');
-      updated[field] = draft[field].trim();
-    }
+    if (!draft.nombre?.trim()) throw new Error('Completá el nombre del libro.');
+    for (const field of searchFields) updated[field] = draft[field]?.trim() || '';
     if (!temporary) await write(updated, draft.revision);
     books[index] = updated;
     return updated;
@@ -245,7 +280,10 @@ const catalog = (() => {
 
   return {
     ready, search, save,
-    byISBN: (code, except) => books.find(book => book.isbn === code && book.id !== except),
+    byISBN(code, except) {
+      const key = isbnKey(code);
+      if (key) return books.find(book => book.id !== except && book.isbn && isbnKey(book.isbn) === key);
+    },
     get temporary() { return temporary; },
     inZone: id => books.filter(book => book.estante === id)
   };

@@ -7,10 +7,25 @@
   const hint = camera.querySelector('.camera-hint');
   const guide = camera.querySelector('.camera-guide');
   const photo = camera.querySelector('#isbn-photo');
+  const choose = camera.querySelector('.camera-photo');
+  const capture = camera.querySelector('.camera-capture');
+  const manual = camera.querySelector('.camera-manual');
+  const title = camera.querySelector('#camera-title');
+  const description = camera.querySelector('#camera-description');
+  const barcodeDescription = description.textContent;
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', {willReadFrequently:true});
   let session = 0, timer, picking = false;
   let decoder;
+  let cover = false, readingPhoto;
+
+  // Con una señal apaisada, mostrar todo el ancho para no recortar los bordes del EAN.
+  function fitVideo() {
+    if (video.videoWidth && video.videoHeight) {
+      camera.style.setProperty('--video-ratio', String(video.videoWidth / video.videoHeight));
+    }
+  }
+  video.addEventListener('resize', fitVideo);
 
   async function reader() {
     // Safari y otros navegadores sin BarcodeDetector usan el lector incluido en la app.
@@ -49,6 +64,10 @@
   function stopCamera() {
     ++session;
     clearTimeout(timer);
+    readingPhoto?.abort();
+    readingPhoto = null;
+    capture.hidden = true;
+    choose.disabled = false;
     video.srcObject?.getTracks().forEach(track => track.stop());
     video.srcObject = null;
     guide.hidden = true;
@@ -94,13 +113,14 @@
   function unavailable(error) {
     stopCamera();
     restart.hidden = false;
+    const help = cover ? 'Podés elegir una foto de la portada.' : 'Podés elegir una foto o ingresar el ISBN a mano.';
     if (error.name === 'NotAllowedError') {
-      report('El navegador no tiene permiso para usar la cámara.', 'Podés habilitarla, elegir una foto o escribir el ISBN.');
+      report('El navegador no tiene permiso para usar la cámara.', help);
     } else if (error.message === 'reader') {
       decoder = null;
       report('No se pudo cargar el lector. Recargá la página o ingresá el ISBN a mano.');
     } else {
-      report('No pudimos abrir la cámara.', 'Podés leer una foto o ingresar el ISBN a mano.');
+      report('No pudimos abrir la cámara.', help);
     }
   }
 
@@ -130,6 +150,12 @@
       video.muted = true;
       await video.play();
       if (!current(id)) return;
+      fitVideo();
+      if (cover) {
+        report('', 'Evitá los reflejos y mantené el libro derecho.');
+        capture.hidden = false;
+        return;
+      }
       const detect = await (decoder ||= reader());
       if (!current(id)) return;
       report('', 'Buscando un ISBN…');
@@ -150,7 +176,7 @@
             } else if (code) {
               hint.textContent = 'Buscá el código que empieza con 978 o 979.';
             } else if (!previous && Date.now() - started > 6000 && hint.textContent === 'Buscando un ISBN…') {
-              hint.textContent = 'Probá alejar un poco el libro y evitá los reflejos.';
+              hint.textContent = 'Alejá el libro si se cortan las barras. Si solo hay números, elegí una foto o ingresalos a mano.';
             }
           }
           timer = setTimeout(scan, 130);
@@ -164,19 +190,89 @@
     }
   }
 
+  async function recognize(id, isCover) {
+    choose.disabled = true;
+    report(isCover ? 'Leyendo portada…' : 'Buscando el número impreso…', 'La foto se procesa en tu dispositivo.');
+    readingPhoto = new AbortController();
+    try {
+      const tsv = await coverReader.read(canvas, readingPhoto.signal);
+      if (!current(id)) return;
+      if (isCover) {
+        const book = coverReader.parse(tsv, canvas.height);
+        if (!book) {
+          report('No encontramos un título legible.', 'Acercá el libro y buscá una luz pareja.');
+          return;
+        }
+        dismissCamera();
+        window.inventory.readCover(book);
+      } else {
+        let code = coverReader.printedISBN(tsv);
+        // Una línea de números muy grandes puede confundirse aun en una imagen nítida.
+        if (code === '' && Math.max(canvas.width, canvas.height) > 800) {
+          const small = document.createElement('canvas');
+          small.width = Math.max(1, Math.round(canvas.width * .5));
+          small.height = Math.max(1, Math.round(canvas.height * .5));
+          small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+          const reduced = await coverReader.read(small, readingPhoto.signal);
+          if (!current(id)) return;
+          code = coverReader.printedISBN(reduced);
+        }
+        if (code) return found(code);
+        report('No encontramos un único ISBN válido.', 'Probá con una foto más de cerca o ingresá el número a mano.');
+      }
+    } catch {
+      if (current(id)) report('No pudimos leer el texto.', 'Revisá la conexión y probá otra vez.');
+    } finally {
+      if (current(id)) {
+        stopCamera();
+        restart.hidden = false;
+      }
+    }
+  }
+
+  function drawCover(source, w, h, crop) {
+    const ratio = video.clientWidth / video.clientHeight;
+    const width = crop ? Math.min(w, h * ratio) : w;
+    const height = crop ? Math.min(h, w / ratio) : h;
+    const scale = Math.min(1.6, (cover ? 1000 : 1400) / Math.max(width, height));
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(source, (w-width)/2, (h-height)/2, width, height, 0, 0, canvas.width, canvas.height);
+  }
+
+  capture.addEventListener('click', () => {
+    if (!cover || !camera.open || !video.videoWidth || capture.hidden) return;
+    drawCover(video, video.videoWidth, video.videoHeight, true);
+    // Ya tenemos el fotograma. Soltar la cámara antes de iniciar el reconocimiento.
+    const stream = video.srcObject;
+    video.srcObject = null;
+    stream?.getTracks().forEach(track => track.stop());
+    capture.hidden = true;
+    recognize(session, true);
+  });
+
   async function readPhoto(file) {
     restart.hidden = true;
     stopCamera();
     const id = session;
+    choose.disabled = true;
     report('Leyendo foto…');
     const url = URL.createObjectURL(file);
     try {
       const image = new Image();
       image.src = url;
       await image.decode();
-      const detect = await (decoder ||= reader());
       if (!current(id)) return;
       const w = image.naturalWidth, h = image.naturalHeight;
+      if (cover) {
+        drawCover(image, w, h, false);
+        await recognize(id, true);
+        return;
+      }
+      const detect = await (decoder ||= reader());
+      if (!current(id)) return;
       const scale = Math.min(1, 2000 / Math.max(w, h));
       // Probar también el código de costado y las franjas superior e inferior de la foto.
       for (const rotate of [false, true]) {
@@ -204,31 +300,42 @@
           if (result && !isbnError(result)) return found(result);
         }
       }
-      report('No encontramos un ISBN legible.', 'Probá una foto de cerca, con el código completo y derecho.');
+      // Las ediciones viejas a veces solo traen el ISBN como texto.
+      drawCover(image, w, h, false);
+      await recognize(id, false);
     } catch (error) {
       if (!current(id)) return;
       if (error.message === 'reader') return unavailable(error);
-      report('No pudimos leer la foto. Probá con otra o ingresá los dígitos.');
+      report('No pudimos abrir la foto. Probá con otra.');
     } finally {
       URL.revokeObjectURL(url);
       if (current(id)) {
         canvas.width = canvas.height = 0;
+        choose.disabled = false;
         restart.hidden = false;
       }
     }
   }
 
   const restart = camera.querySelector('.camera-restart');
-  editor.querySelector('.isbn-scan').addEventListener('click', () => {
+  function openCamera(isCover) {
     if (camera.open) return;
+    cover = isCover;
+    camera.classList.toggle('cover-mode', cover);
+    title.textContent = cover ? 'Fotografiar portada' : 'Escanear código ISBN';
+    description.textContent = cover ? 'Encuadrá la portada completa para que se lean el título y el autor.' : barcodeDescription;
+    manual.hidden = cover;
+    choose.querySelector('span').textContent = cover ? 'Elegir foto' : 'Leer una foto';
     camera.showModal();
     start();
-  });
+  }
+  editor.querySelector('.isbn-scan').addEventListener('click', () => openCamera(false));
+  editor.querySelector('.cover-scan').addEventListener('click', () => openCamera(true));
   restart.addEventListener('click', start);
-  camera.querySelector('.camera-photo').addEventListener('click', () => {
+  choose.addEventListener('click', () => {
     stopCamera();
     picking = true;
-    report('Elegí una foto del código de barras.');
+    report(cover ? 'Elegí una foto de la portada.' : 'Elegí una foto del código de barras o del ISBN impreso.');
     restart.hidden = false;
     photo.value = '';
     photo.click();
@@ -246,12 +353,12 @@
     else start();
   });
   camera.querySelector('.camera-dismiss').addEventListener('click', dismissCamera);
-  camera.querySelector('.camera-manual').addEventListener('click', () => {
+  manual.addEventListener('click', () => {
     dismissCamera();
-    editor.querySelector('.isbn-manual').click();
+    if (editor.open) window.inventory.manualISBN();
   });
   camera.addEventListener('close', () => { if (!camera.open) stopCamera(); });
-  editor.addEventListener('close', () => { if (camera.open) dismissCamera(); });
+  editor.addEventListener('close', () => { if (!editor.open && camera.open) dismissCamera(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && camera.open && !picking) dismissCamera();
   });

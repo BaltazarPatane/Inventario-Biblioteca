@@ -158,9 +158,8 @@ const catalog = (() => {
     if (Object.hasOwn(book, 'base')) return book;
     const seed = original.get(book.id);
     book.base = seed ? 0 : null;
-    book.localOnly = !seed || !librarySync.same(book, {
-      ...seed, estadoLectura: defaultReadingState, valoracion: 0
-    });
+    book.localOnly = !seed || Object.keys(seed).some(key => book[key] !== seed[key]) ||
+      !!book.isbn || book.estadoLectura !== defaultReadingState || !!book.valoracion || !!book.pagina;
     return book;
   }
 
@@ -237,14 +236,45 @@ const catalog = (() => {
     });
   }
 
+  // El catálogo local debe abrirse incluso si el navegador recibió una
+  // versión incompleta de la página mientras se publicaba una actualización.
+  function startSync() {
+    const button = document.querySelector('#sync-button');
+    if (!button || sync) return;
+    if (typeof librarySync !== 'undefined') {
+      sync = librarySync.connect(() => books, transact, temporary);
+      sync.refresh();
+      return;
+    }
+    button.dataset.state = 'offline';
+    button.title = 'Solo en este navegador. Tocá para volver a conectar.';
+    button.setAttribute('aria-label', button.title);
+    let loading = false;
+    const retry = () => {
+      if (loading || sync || !navigator.onLine) return;
+      loading = true;
+      const script = document.createElement('script');
+      script.src = 'sincronizacion.js?v=1&reintento=1';
+      script.onload = script.onerror = () => {
+        loading = false;
+        script.remove();
+        if (typeof librarySync !== 'undefined') {
+          window.removeEventListener('online', retry);
+          startSync();
+        }
+      };
+      document.head.append(script);
+    };
+    window.addEventListener('online', retry);
+    button.onclick = retry;
+    setTimeout(retry, 2500);
+  }
+
   const ready = load().catch(() => {
     // Si el navegador bloquea IndexedDB, dejar explícito el modo temporal.
     temporary = true;
     books = initialBooks.map((book, order) => restore({ ...book, order }));
-  }).then(() => {
-    sync = librarySync.connect(() => books, transact, temporary);
-    sync.refresh();
-  });
+  }).then(startSync);
 
   function search(query, filter = 'todo', { estadoLectura, valoracion } = {}) {
     const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
@@ -302,7 +332,7 @@ const catalog = (() => {
     }
     if (!draft.nombre?.trim()) throw new Error('Completá el nombre del libro.');
     for (const field of searchFields) updated[field] = draft[field]?.trim() || '';
-    if (temporary && !navigator.onLine) {
+    if (temporary && (!navigator.onLine || !sync)) {
       throw new Error('Sin almacenamiento local ni conexión. Volvé a conectarte para guardar.');
     }
     await transact(rows => {
@@ -321,7 +351,7 @@ const catalog = (() => {
       delete updated.invalid;
       return creating ? [...rows, updated] : rows.map(book => book === previous ? updated : book);
     });
-    sync.refresh();
+    sync?.refresh();
     return updated;
   }
 

@@ -87,9 +87,9 @@
     hint.textContent = help;
   }
 
-  function found(code) {
+  function found(code, photo) {
     dismissCamera();
-    if (editor.open) window.inventory.scannedISBN(code);
+    if (editor.open) window.inventory.scannedISBN(code, photo);
   }
 
   function current(id) {
@@ -199,6 +199,8 @@
       if (!current(id)) return;
       if (isCover) {
         const book = coverReader.parse(tsv, canvas.height);
+        const code = coverReader.printedISBN(tsv);
+        if (code) return found(code, book);
         if (!book) {
           report('No encontramos un título legible.', 'Acercá el libro y buscá una luz pareja.');
           return;
@@ -234,7 +236,7 @@
     const ratio = video.clientWidth / video.clientHeight;
     const width = crop ? Math.min(w, h * ratio) : w;
     const height = crop ? Math.min(h, w / ratio) : h;
-    const scale = Math.min(1.6, (cover ? 1000 : 1400) / Math.max(width, height));
+    const scale = Math.min(1.6, (cover ? 1280 : 1400) / Math.max(width, height));
     canvas.width = Math.max(1, Math.round(width * scale));
     canvas.height = Math.max(1, Math.round(height * scale));
     context.fillStyle = '#fff';

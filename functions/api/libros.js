@@ -1,0 +1,42 @@
+import { buscarFichas, codigosISBN } from '../../lector/fichas.mjs';
+import { normalizar } from '../../lector/genero.mjs';
+
+export async function onRequestGet({request, waitUntil}) {
+  const url = new URL(request.url);
+  const isbn = url.searchParams.get('isbn') || '';
+  const pistas = (nombre, cantidad) => [...new Set(url.searchParams.getAll(nombre).slice(0, cantidad)
+    .map(texto => normalizar(texto.slice(0, 140))).filter(Boolean))];
+  const titulos = pistas('titulo', 3);
+  const autores = pistas('autor', 2);
+  if (isbn ? !codigosISBN(isbn).length : !titulos.length) {
+    return Response.json({error: 'consulta-invalida'}, {status: 400});
+  }
+
+  url.search = '';
+  if (isbn) url.searchParams.set('isbn', isbn);
+  else {
+    for (const titulo of titulos) url.searchParams.append('titulo', titulo);
+    for (const autor of autores) url.searchParams.append('autor', autor);
+  }
+  const cache = globalThis.caches?.default;
+  const clave = new Request(url);
+  const anterior = await cache?.match(clave).catch(() => null);
+  if (anterior) return anterior;
+
+  try {
+    const fichas = await buscarFichas({isbn, titulos, autores}, request.signal);
+    const respuesta = Response.json({fichas}, {
+      headers: {
+        'Cache-Control': fichas.length ? 'public, max-age=3600' : 'public, max-age=300',
+        'X-Content-Type-Options': 'nosniff'
+      }
+    });
+    if (cache) waitUntil(cache.put(clave, respuesta.clone()).catch(() => {}));
+    return respuesta;
+  } catch {
+    return Response.json({error: 'catalogo-no-disponible'}, {
+      status: 503,
+      headers: {'Cache-Control': 'no-store'}
+    });
+  }
+}

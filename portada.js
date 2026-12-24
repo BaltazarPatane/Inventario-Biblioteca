@@ -1,28 +1,9 @@
-// OCR local. El tamaño, la posición y el texto de cada renglón son pistas,
-// no una identificación de la edición. La ficha queda siempre editable.
+// El OCR neuronal se ejecuta en el navegador. El texto y la disposición de
+// las líneas aportan pistas para buscar y comprobar una coincidencia.
 const coverReader = (() => {
   const nextToTitle = /^(?:el|la|los|las|un|una|en|de|del|por|con|sin|y|o|para|a|al|the|of|and|in|le|les|du|des|et|il|di|da|do|der|die|das)\b/;
   const credit = /^(?:edito(?:rial|ra)|ediciones|edicion|coleccion|isbn|premio|prologo|traduccion|ilustraciones|traducido|editor|best seller|bestseller)\b|^(?:una novela|novela|relatos|poesia|cuentos)$/;
   const imprint = /^(?:planeta|planeta deagostini|planeta de agostini|penguin(?: random house| books| clasicos)?|debolsillo|de bolsillo|alfaguara|anagrama|sudamericana|booket|seix barral|minotauro|espasa|tusquets|austral|catedra|em[e]?ce|alianza editorial|pocket books|random house)$/;
-
-  // Usar solo indicios del título. Un nombre propio o un número no bastan.
-  function language(title) {
-    const words = title.toLocaleLowerCase().match(/\p{L}+/gu) || [];
-    if (words.length < 2) return '';
-    const markers = [
-      ['Español', /^(?:el|los|las|una|del|al|por|para|sin|con|que|en|y|años|año|español|cuentos|rey|muerte|amor|mundo|vida|libro|noche|tiempo|hombre|mujer|historia)$/],
-      ['Inglés', /^(?:the|of|and|an|with|from|to|for|is|his|her|my|your|english)$/],
-      ['Francés', /^(?:le|les|du|des|une|et|aux|sur|dans|avec|français|petit|petite)$/],
-      ['Italiano', /^(?:il|lo|gli|della|delle|dello|degli|di|italiano)$/],
-      ['Portugués', /^(?:os|dos|uma|não|àquela|português|são|coração)$/],
-      ['Alemán', /^(?:der|die|das|den|dem|ein|eine|und|über|deutsch)$/]
-    ];
-    if (/^[¿¡]/.test(title) || words.some(w => w.includes('ñ'))) return 'Español';
-    const matches = markers.filter(([, test]) => words.some(w => test.test(w)));
-    if (matches.length === 1) return matches[0][0];
-    if (!matches.length && words.includes('la') && words.includes('de') && /[áíóú]/i.test(title)) return 'Español';
-    return '';
-  }
 
   function lines(tsv) {
     const rows = [];
@@ -89,11 +70,18 @@ const coverReader = (() => {
     groups.sort((a,b) => score(b) - score(a));
     const title = groups[0];
     if (title.key.length < 2) return null;
-    const author = groups.slice(1).filter(r => r.h >= title.h * .22 && r.confidence >= 51
+    const authors = groups.slice(1).filter(r => r.h >= title.h * .18 && r.confidence >= 47
       && !nextToTitle.test(r.key) && !/\d/.test(r.text) && !/[!?“”«»]/.test(r.text)
       && r.key.length >= 3 && r.key.split(' ').length <= 6 && r.key !== title.key)
-      .sort((a,b) => b.h * (b.words.length > 1 ? 1.35 : 1) - a.h * (a.words.length > 1 ? 1.35 : 1))[0];
-    return {nombre:title.text, autor:author?.text || '', idioma:language(title.text)};
+      .sort((a,b) => b.h * (b.words.length > 1 ? 1.35 : 1) - a.h * (a.words.length > 1 ? 1.35 : 1));
+    // En algunas portadas el autor es el texto más grande. Probar ambos bloques
+    // y conservar el renglón más visible si OCR combinó título y subtítulo.
+    const titulos = [...new Set([...groups.slice(0, 2), candidates.slice().sort((a,b) => b.h - a.h)[0], groups[2]]
+      .filter(Boolean).map(r => r.text))].slice(0, 3);
+    return {
+      nombre: title.text, autor: authors[0]?.text || '', titulos,
+      autores: [...authors.slice(0, 3).map(r => r.text), title.text]
+    };
   }
 
   function read(canvas, signal) {
@@ -120,5 +108,5 @@ const coverReader = (() => {
     });
   }
 
-  return { read, parse, printedISBN, language };
+  return { read, parse, printedISBN };
 })();

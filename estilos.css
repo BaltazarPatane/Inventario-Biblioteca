@@ -1454,6 +1454,18 @@ h2 {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.cover-options:not(:empty) { display: grid; gap: 5px; margin-top: 7px; }
+.cover-options button {
+  color: var(--gold);
+  border: 1px solid #edc28661;
+  border-radius: 11px;
+  text-align: left;
+  padding: 6px 10px;
+  min-height: 40px;
+  background: #efc48509;
+  overflow-wrap: anywhere;
+}
+.cover-options button:active { background: #efc48520; }
 #isbn-entry {
   position: relative;
   display: grid;

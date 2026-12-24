@@ -14,7 +14,7 @@ export async function onRequestGet(contexto) {
     return Response.json({error: 'consulta-invalida'}, {status: 400});
   }
 
-  url.search = '?v=5';
+  url.search = '?v=7';
   if (isbn) url.searchParams.set('isbn', isbn);
   else {
     for (const titulo of titulos) url.searchParams.append('titulo', titulo);

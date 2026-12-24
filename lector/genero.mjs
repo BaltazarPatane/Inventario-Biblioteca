@@ -108,6 +108,9 @@ function inferir(texto) {
 export function elegirGenero(etiquetas, descripcion = '') {
   const temas = etiquetas.map(value => typeof value === 'string' ? value : value?.name || '');
   const claves = temas.map(normalizar);
+  // Una colección puede tener cuentos de distintos géneros. Una etiqueta
+  // explícita sobre su forma vale más que un tema de un solo relato.
+  if (claves.some(x => x === 'short stories' || x === 'cuentos')) return 'Cuentos';
   const coincidencias = materias.filter(([patron]) => claves.some(tema => patron.test(tema)));
   const especifico = coincidencias.find(([, etiqueta]) => !genericos.has(etiqueta))?.[1];
   if (especifico) return especifico;

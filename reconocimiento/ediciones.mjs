@@ -37,8 +37,28 @@ async function catalogar(contexto, registro) {
   try {
     const pistas = { ...original, materia: registro.temas?.slice(-230), rotulo: registro.etiqueta?.slice(0, 180) };
     const datos = await consultarIA(contexto, 'Normalizá la ficha de esta edición. Devolvé {"nombre":"","autor":"","genero":""}. Corregí mayúsculas, acentos y el orden de nombres y apellidos sin agregar ni quitar palabras. El título debe estar en el idioma impreso. Para género priorizá materia y obra, no el nombre del autor o palabras sueltas del título. Datos: ' + JSON.stringify(pistas));
-    return datosAnclados(original, datos);
+    const resultado = datosAnclados(original, datos);
+    if (registro.generoCorroborado) resultado.genero = original.genero;
+    return resultado;
   } catch { return original; }
+}
+
+// Consultar la obra solo después de confirmar la edición por su código.
+// Otra edición puede aportar la materia, nunca el ISBN, el nombre ni el autor.
+async function corroborarGenero(base, signal) {
+  const titulo = normalizar(base.nombre);
+  const apellido = tokens(base.autor.split(',')[0]).at(-1);
+  if (!apellido || titulo.length < 2 || titulo.length > 90) return;
+  const firma = texto => tokens(texto).sort().join(' ');
+  const autor = firma(base.autor);
+  const otras = await sbs(titulo + ' ' + apellido,
+    AbortSignal.any([signal, AbortSignal.timeout(3000)]));
+  const exactas = otras.filter(f => normalizar(f.nombre) === titulo &&
+    firma(f.autor) === autor && generoEspecifico(f.genero));
+  if (new Set(exactas.map(f => f.genero)).size !== 1) return;
+  base.genero = exactas[0].genero;
+  base.temas = exactas[0].temas;
+  base.generoCorroborado = true;
 }
 
 export async function edicion(contexto, isbn) {
@@ -80,6 +100,10 @@ export async function edicion(contexto, isbn) {
     if (normalizar(base.nombre) === normalizar(otra.nombre) && otra.nombre !== otra.nombre.toUpperCase()) base.nombre = otra.nombre;
     if (otra.autor && (!base.autor || tokens(otra.autor).sort().join(' ') === tokens(base.autor).sort().join(' '))) base.autor = otra.autor;
     if (!base.genero && otra.genero) base.genero = otra.genero;
+  }
+  if ((argentina || espana) && base.autor && !fuentes.some(f => f.fuente === 'SBS' && f.genero)) {
+    // Si el catálogo adicional tarda o está caído, se conserva la edición.
+    await corroborarGenero(base, signal).catch(() => {});
   }
   return [await catalogar(contexto, base)];
 }

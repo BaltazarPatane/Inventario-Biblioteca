@@ -271,3 +271,40 @@ test('El servicio de portadas rechaza terceros, formatos inválidos y archivos e
   }
   assert.equal(jpegValido(new Uint8Array(4096)),false);
 });
+
+test('Una colección de relatos puede incluir ciencia ficción sin representar a toda la obra', () => {
+  assert.equal(elegirGenero(['Argentine Science fiction', 'Short stories', 'Fiction']), 'Cuentos');
+  assert.equal(elegirGenero(['Science fiction', 'Fiction']), 'Ciencia ficción');
+});
+
+test('El ISBN conserva su edición y consulta la materia de otra solo con título y autor exactos', async t => {
+  const id = '9789500402057';
+  const obra = {nombre:'Ficciones',autor:'Jorge Luis Borges'};
+  const otro = {...registro, productName:'FICCIONES - JORGE LUIS BORGES', Autor:['BORGES JORGE LUIS']};
+  let alternativas = [otro, {...otro, productName:'FICCIONES', Autor:['OTRO AUTOR'],categories:['/Poesía/']}];
+  stub(t, url => {
+    if (url.hostname === 'www.sbs.com.ar') return Response.json(
+      url.searchParams.get('ft') === 'ficciones borges' ? alternativas : []);
+    if (url.hostname === 'books.google.com') return new Response(null,{status:404});
+    return Response.json({['ISBN:' + id]:{title:obra.nombre,authors:[{name:obra.autor}],
+      subjects:[{name:'Science fiction'}],identifiers:{isbn_13:[id]}}});
+  });
+  const ctx = {request:new Request('https://test.invalid/api/libros?isbn='+id),
+    env:{AI:{run:async () => ({response:{genero:'Ciencia ficción'}})}}};
+  assert.deepEqual(await edicion(ctx,id),[{...obra,genero:'Cuentos'}]);
+  alternativas.push({...otro,categories:['/Poesía/']});
+  assert.deepEqual(await edicion(ctx,id),[{...obra,genero:'Ciencia ficción'}]);
+  alternativas = [alternativas[1],{...otro,productName:'FICCIONES 2'}];
+  assert.deepEqual(await edicion(ctx,id),[{...obra,genero:'Ciencia ficción'}]);
+});
+
+test('La ficha respeta una categoría propia solo si los ejemplares de esa obra coinciden', () => {
+  const source = readFileSync(new URL('../isbn.js', import.meta.url),'utf8');
+  const genero = lista => vm.runInNewContext(source + '\ngeneroBiblioteca(book,lista).genero',
+    {normalizeSearch:normalizar,book,lista});
+  const copia = {...book,nombre:'CIEN ANOS DE SOLEDAD',genero:'Literatura latinoamericana'};
+  assert.equal(genero([copia]), copia.genero);
+  assert.equal(genero([copia,book]),book.genero);
+  assert.equal(genero([{...copia,autor:'Otro autor'}]),book.genero);
+  assert.equal(genero([{...copia,genero:'Novela'}]),book.genero);
+});

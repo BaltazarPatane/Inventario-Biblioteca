@@ -15,6 +15,18 @@ async function consultaBiblioteca(url, opciones) {
   return fetch(url, opciones);
 }
 
+// Respetar la clasificación de la biblioteca si los ejemplares coinciden.
+function generoBiblioteca(book, books) {
+  const title = normalizeSearch(book.nombre || '');
+  const author = normalizeSearch(book.autor || '');
+  if (!title || !author) return book;
+  const genres = new Set(books.filter(b => normalizeSearch(b.nombre) === title
+    && normalizeSearch(b.autor) === author).map(b => b.genero?.trim()).filter(Boolean));
+  const [genre] = genres;
+  if (genres.size !== 1 || ['ficcion', 'no ficcion', 'novela', 'otros', 'sin clasificar'].includes(normalizeSearch(genre))) return book;
+  return {...book, genero: genre};
+}
+
 // La ficha se arma en el formulario. Guardar libro realiza la escritura.
 function bindISBN(editor, changed) {
   const form = editor.querySelector('form');
@@ -82,6 +94,7 @@ function bindISBN(editor, changed) {
   }
 
   function fill(book) {
+    book = generoBiblioteca(book, catalog.search(''));
     for (const name of fields) {
       const field = form.elements[name];
       if (touched.has(name) || field.value.trim() || !book[name]) continue;
@@ -102,7 +115,7 @@ function bindISBN(editor, changed) {
     if (query.isbn) params.set('isbn', query.isbn);
     for (const title of query.titulos || []) params.append('titulo', title.slice(0, 140));
     for (const author of (query.autores || []).slice(0, 2)) params.append('autor', author.slice(0, 140));
-    params.set('v', '6');
+    params.set('v', '7');
     const key = params.toString();
     if (cache.has(key)) return cache.get(key);
     const url = new URL('api/libros', document.baseURI);

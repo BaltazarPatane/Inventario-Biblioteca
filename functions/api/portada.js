@@ -1,3 +1,4 @@
+import {verificarLectura} from '../../reconocimiento/portadas.mjs';
 import {analizarPortada} from '../../reconocimiento/ia.mjs';
 
 const MAX = 480 * 1024;
@@ -37,7 +38,8 @@ export async function onRequestPost(contexto) {
   let binario = '';
   for (let i = 0; i < bytes.length; i += 8192) binario += String.fromCharCode(...bytes.subarray(i, i + 8192));
   try {
-    const ficha = await analizarPortada(contexto, btoa(binario));
+    const lectura = await analizarPortada(contexto, btoa(binario));
+    const ficha = await verificarLectura(lectura, request.signal);
     return respuesta({ficha});
   } catch (error) {
     const motivo = /^(inactiva|limite|demora|formato)$/.test(error.message) ? error.message :

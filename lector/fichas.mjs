@@ -209,7 +209,7 @@ async function porPortada(titulos, autores, signal) {
   if (!titulo) return [];
   const consultaInventaire = new AbortController();
   const signalInventaire = signal ? AbortSignal.any([signal, consultaInventaire.signal]) : consultaInventaire.signal;
-  const inventaire = portadaInventaire(titulo, signalInventaire).catch(() => []);
+  const inventaire = portadaInventaire(titulo, signalInventaire).then(datos => ({datos}), () => ({datos: [], falla: true}));
   const apellido = palabras(autores[0]).at(-1);
   let encontrados = [];
   let falla;
@@ -249,9 +249,9 @@ async function porPortada(titulos, autores, signal) {
     if (signal?.aborted) throw signal.reason;
     return portadaOpenLibrary({q: consultas.join(' OR ')}, signal);
   };
-  const alternativas = await Promise.allSettled([difusa(), inventaire]);
-  const fichas = encontrados.concat(...alternativas.filter(resultado => resultado.status === 'fulfilled').map(resultado => resultado.value));
-  if (!fichas.length && falla && alternativas.every(resultado => resultado.status === 'rejected')) throw falla;
+  const [alternativa, obras] = await Promise.all([difusa().catch(() => null), inventaire]);
+  const fichas = encontrados.concat(alternativa || [], obras.datos);
+  if (!fichas.length && (falla || !alternativa || obras.falla)) throw falla || new Error('catalogo-no-disponible');
   return fichas;
 }
 
@@ -301,10 +301,11 @@ export function compararPortada(foto, fichas) {
       const autores = foto.autores.filter(valor => parecido(valor, pista.impreso) < .86);
       const autor = Math.max(0, ...autores.map(valor => autorEnPortada(ficha.autor, valor)));
       if (pista.similitud < .86 && autor < .85) continue;
+      if ((foto.vision || foto.manual) && autores.length && !autor) continue;
       const clave = normalizar(nombre) + '/' + normalizar(ficha.autor?.split(',')[0]);
       const confianza = pista.similitud + autor * .32 - .035 * pista.orden;
       const suficiente = (pista.similitud >= .83 && autor >= .85)
-        || (pista.similitud >= .93 && pista.orden === 0 && palabras(nombre).join('').length >= 9);
+        || (!autores.length && foto.manual && pista.similitud === 1 && pista.orden === 0 && palabras(nombre).join('').length >= 9);
       const previa = sugerencias.get(clave);
       const genero = generoEspecifico(ficha.genero) ? ficha.genero : previa?.genero || ficha.genero;
       if (!previa || confianza > previa.confianza || confianza === previa.confianza && ficha.genero && !previa.genero) {

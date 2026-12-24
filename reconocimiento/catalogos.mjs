@@ -61,7 +61,7 @@ export function deSBS(registro, codigos) {
   const etiqueta = limpio(registro.productName);
   if (!etiqueta) return null;
   const firma = limpio(registro.Autor?.[0] || registro.brand);
-  const partes = etiqueta.split(/\s+[-–]\s+/);
+  const partes = etiqueta.split(/\s+[-–]\s*|[-–]\s+/);
   const referencia = normalizar(firma).split(' ').filter(Boolean);
   const coincide = parte => {
     const tokens = normalizar(parte).split(' ');
@@ -77,8 +77,16 @@ export function deSBS(registro, codigos) {
   }
   if (/^(?:aa vv|varios|varios autores|autores varios|vv aa|s a|sin autor|no informado)$/.test(normalizar(autor))) autor = '';
   const sinopsis = registro.Sinopsis?.[0] || registro.description || '';
-  const primerRenglon = textoHTML(String(sinopsis).split(/\r?\n|<br\b|<\/p>/i)[0]).split(/\s+[-–]\s+/)[0];
-  const nombre = mismo(primerRenglon, partes[0]) ? primerRenglon : partes[0];
+  const renglon = textoHTML(String(sinopsis).split(/\r?\n|<br\b|<\/p>/i)[0]);
+  const [principal, subtitulo] = renglon.split(/\s+[-–]\s+/);
+  // Los encabezados del distribuidor se pueden cortar a mitad de palabra.
+  // Recuperar tildes y quitar prefijos solo con respaldo de la propia ficha.
+  let nombre = partes[0];
+  if (mismo(principal, nombre) || mismo('Libro ' + principal, nombre)
+      || (principal.length >= 8 && normalizar(nombre).startsWith(normalizar(principal) + ' '))) nombre = principal;
+  if (subtitulo && mismo(subtitulo, partes[1]) && (/\d$/.test(nombre) || /^\d+ acertijos/i.test(subtitulo))) {
+    nombre += ': ' + subtitulo;
+  }
   const temas = limpio(registro.categories?.[0]);
   return {nombre: formatoTitulo(nombre), autor: nombres(autor), genero: materiaSBS(temas),
     etiqueta, firma, temas, fuente: 'SBS'};
@@ -86,8 +94,8 @@ export function deSBS(registro, codigos) {
 
 export async function sbs(busqueda, signal, codigos) {
   const url = new URL('https://www.sbs.com.ar/api/catalog_system/pub/products/search');
-  url.searchParams.set('ft', busqueda);
-  if (!codigos) url.searchParams.set('_to', '4');
+  // Este buscador interpreta un + literal como sintaxis de consulta.
+  url.search = '?ft=' + encodeURIComponent(busqueda) + (codigos ? '' : '&_from=0&_to=5');
   const datos = await consultar(url, signal);
   return lista(datos).slice(0, 6).map(registro => deSBS(registro, codigos)).filter(Boolean);
 }
@@ -106,7 +114,7 @@ export function deGoogle(html, codigos) {
   if (!nombre) return null;
   const autor = campos.autor || campos.autores || campos.author || campos.authors || '';
   const temas = campos.temas || campos.materias || campos.subjects || '';
-  return {nombre, autor, genero: elegirGenero([temas]), temas, fuente: 'Google Libros'};
+  return {nombre: nombre.split(/\s+\/\s+/)[0], autor, genero: elegirGenero([temas]), temas, fuente: 'Google Libros'};
 }
 
 export async function googleLibros(codigos, signal) {

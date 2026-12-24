@@ -1,4 +1,5 @@
-// Los fotogramas y las fotos se decodifican localmente, sin subir imágenes.
+// El vídeo y los códigos siempre se leen en el dispositivo. Solo el modo
+// de portada con IA envía una imagen reducida tras la acción del usuario.
 (() => {
   const camera = document.querySelector('#isbn-camera');
   const editor = document.querySelector('#book-editor');
@@ -13,6 +14,19 @@
   const title = camera.querySelector('#camera-title');
   const description = camera.querySelector('#camera-description');
   const barcodeDescription = description.textContent;
+  const vision = camera.querySelector('.vision-choice');
+  const useAI = vision.querySelector('input');
+  const explanation = vision.querySelector('p');
+  try { useAI.checked = localStorage.getItem('biblioteca-vision') !== 'local'; } catch {}
+  function explainVision() {
+    explanation.textContent = useAI.checked
+      ? 'Al sacar o elegir la foto, enviás una copia reducida a Cloudflare. La biblioteca no guarda la imagen.'
+      : 'La foto queda en tu dispositivo. Se consulta el catálogo con el texto leído.';
+  }
+  useAI.addEventListener('change', () => {
+    try { localStorage.setItem('biblioteca-vision', useAI.checked ? 'ia' : 'local'); } catch {}
+    explainVision();
+  });
   const canvas = document.createElement('canvas');
   const context = canvas.getContext('2d', {willReadFrequently:true});
   let session = 0, timer, picking = false;
@@ -68,6 +82,7 @@
     readingPhoto = null;
     capture.hidden = true;
     choose.disabled = false;
+    useAI.disabled = false;
     video.srcObject?.getTracks().forEach(track => track.stop());
     video.srcObject = null;
     guide.hidden = true;
@@ -190,23 +205,76 @@
     }
   }
 
+  async function visionBook(signal) {
+    const small = document.createElement('canvas');
+    const scale = Math.min(1, 960 / Math.max(canvas.width, canvas.height));
+    small.width = Math.round(canvas.width * scale);
+    small.height = Math.round(canvas.height * scale);
+    if (Math.min(small.width, small.height) < 64) return null;
+    small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+    const jpeg = quality => new Promise(resolve => small.toBlob(resolve, 'image/jpeg', quality));
+    let body = await jpeg(.83);
+    if (body?.size > 480 * 1024) body = await jpeg(.65);
+    if (!body || body.size > 480 * 1024 || signal.aborted) return null;
+    const response = await fetch(new URL('api/portada', document.baseURI), {
+      method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
+      headers: {'Content-Type': 'image/jpeg', 'X-Biblioteca': 'portada'}, body, signal
+    });
+    if (!response.ok) throw new Error(response.status === 429 ? 'quota' : 'vision');
+    const {ficha} = await response.json();
+    if (!ficha?.nombre) return null;
+    return {...ficha, vision: true, titulos: [ficha.nombre], autores: ficha.autor ? [ficha.autor] : []};
+  }
+
   async function recognize(id, isCover) {
     choose.disabled = true;
-    report(isCover ? 'Leyendo portada…' : 'Buscando el número impreso…', 'La foto se procesa en tu dispositivo.');
+    useAI.disabled = true;
+    const visionActive = isCover && useAI.checked;
+    report(visionActive ? 'Identificando la portada con IA…' : isCover ? 'Leyendo portada…' : 'Buscando el número impreso…',
+      visionActive ? 'Buscando título, autor y género.' : 'La foto se procesa en tu dispositivo.');
     readingPhoto = new AbortController();
+    const {signal} = readingPhoto;
+    let reason = '';
     try {
-      const tsv = await coverReader.read(canvas, readingPhoto.signal);
+      if (visionActive) {
+        const controller = new AbortController();
+        const abort = () => controller.abort();
+        signal.addEventListener('abort', abort, {once: true});
+        const deadline = setTimeout(abort, 29200);
+        const slow = setTimeout(() => {
+          if (current(id)) hint.textContent = 'La IA está tardando. Si falla, vamos a leer el texto en tu dispositivo.';
+        }, 7500);
+        let book;
+        try {
+          book = await visionBook(controller.signal);
+          if (!book) reason = 'La IA no identificó una portada.';
+        } catch (error) {
+          reason = error.message === 'quota' ? 'Se alcanzó el límite de IA.' : 'La IA no respondió.';
+        } finally {
+          clearTimeout(deadline);
+          clearTimeout(slow);
+          signal.removeEventListener('abort', abort);
+        }
+        if (!current(id)) return;
+        if (book) {
+          dismissCamera();
+          window.inventory.readCover(book);
+          return;
+        }
+        report('Probando el lector de texto…', reason + ' La foto se lee ahora en tu dispositivo.');
+      }
+      const tsv = await coverReader.read(canvas, signal);
       if (!current(id)) return;
       if (isCover) {
         const book = coverReader.parse(tsv, canvas.height);
         const code = coverReader.printedISBN(tsv);
         if (code) return found(code, book);
         if (!book) {
-          report('No encontramos un título legible.', 'Acercá el libro y buscá una luz pareja.');
+          report('No pudimos leer la portada.', (reason + ' Probá otra foto o escribí el nombre para buscarlo.').trim());
           return;
         }
         dismissCamera();
-        window.inventory.readCover(book);
+        window.inventory.readCover({...book, reason});
       } else {
         let code = coverReader.printedISBN(tsv);
         // Una línea de números muy grandes puede confundirse aun en una imagen nítida.
@@ -327,6 +395,8 @@
     title.textContent = cover ? 'Fotografiar portada' : 'Escanear código ISBN';
     description.textContent = cover ? 'Encuadrá la portada completa para que se lean el título y el autor.' : barcodeDescription;
     manual.hidden = cover;
+    vision.hidden = !cover;
+    explainVision();
     choose.querySelector('span').textContent = cover ? 'Elegir foto' : 'Leer una foto';
     camera.showModal();
     start();

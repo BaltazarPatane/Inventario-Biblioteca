@@ -1447,13 +1447,27 @@ h2 {
   line-height: 1.4;
   margin: -3px 0 12px;
 }
-.cover-swap {
+.isbn-manual, .book-complete {
+  font-size: 13px;
+  margin: -12px auto 8px;
   display: block;
   min-height: 40px;
   color: var(--gold);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.book-complete { margin: 5px 0 0; text-align: left; }
+.vision-choice { color: #ead6b9; margin: -6px 0 12px; }
+.vision-choice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-size: 15px;
+  color: var(--gold);
+}
+.vision-choice input { width: 18px; height: 18px; margin: 0; accent-color: var(--gold); }
+.vision-choice p { margin: 0; font-size: 12px; line-height: 1.4; }
 .cover-options:not(:empty) { display: grid; gap: 5px; margin-top: 7px; }
 .cover-options button {
   color: var(--gold);
@@ -1620,7 +1634,7 @@ h2 {
 .camera-photo svg { width: 18px; height: 18px; }
 #isbn-camera.cover-mode { width: min(420px, calc(100% - 28px)); }
 .cover-mode .camera-frame:has(.camera-guide:not([hidden])) {
-  width: min(100%, 38dvh);
+  width: min(100%, 34dvh);
   aspect-ratio: 3/4;
   height: auto;
   margin-inline: auto;

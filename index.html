@@ -8,18 +8,18 @@
     <link rel="icon" href="imagenes/libro.svg" type="image/svg+xml">
     <link rel="preload" href="tipografia/fraunces.woff" as="font" type="font/woff" crossorigin>
     <link rel="preload" href="imagenes/principal.webp" as="image">
-    <link rel="stylesheet" href="estilos.css?v=16">
+    <link rel="stylesheet" href="estilos.css?v=17">
     <script src="estantes.js?v=3" defer></script>
     <script src="sincronizacion.js?v=2" defer></script>
     <script src="catalogo.js?v=11" defer></script>
-    <script src="isbn.js?v=5" defer></script>
+    <script src="isbn.js?v=6" defer></script>
     <script src="lectura.js?v=1" defer></script>
     <script src="biblioteca.js?v=7" defer></script>
     <script src="localizador.js?v=9" defer></script>
     <script src="busqueda.js?v=7" defer></script>
     <script src="gestion.js?v=10" defer></script>
     <script src="portada.js?v=2" defer></script>
-    <script src="camara.js?v=4" defer></script>
+    <script src="camara.js?v=5" defer></script>
   </head>
   <body>
     <template id="reading-star">
@@ -247,9 +247,9 @@
             <span>Escanear<br>código ISBN</span>
           </button>
         </div>
+        <button type="button" class="isbn-manual" aria-controls="isbn-entry">Ingresar ISBN a mano</button>
         <div class="cover-review" hidden>
           <span role="status"></span>
-          <button type="button" class="cover-swap" hidden>Intercambiar título y autor</button>
         </div>
         <div id="isbn-entry" hidden>
           <label for="isbn">Código ISBN</label>
@@ -274,6 +274,7 @@
           <label>Idioma<input name="idioma" maxlength="60"></label>
           <label>Formato<input name="formato" maxlength="60"></label>
         </div>
+        <button type="button" class="book-complete" hidden>Buscar por nombre y completar</button>
         <div class="isbn-formats" role="group" aria-label="Elegir formato" hidden>
           <button type="button">Tapa blanda</button>
           <button type="button">Tapa dura</button>
@@ -329,6 +330,10 @@
       </button>
       <h2 id="camera-title">Escanear código ISBN</h2>
       <p id="camera-description">Centrá el código de barras dentro del marco. Dejá un poco de espacio a ambos lados.</p>
+      <div class="vision-choice" hidden>
+        <label><input type="checkbox" id="vision-ai" checked> Reconocer con IA</label>
+        <p id="vision-info"></p>
+      </div>
       <div class="camera-frame">
         <video autoplay playsinline muted aria-label="Vista previa de la cámara"></video>
         <div class="camera-guide" aria-hidden="true" hidden></div>

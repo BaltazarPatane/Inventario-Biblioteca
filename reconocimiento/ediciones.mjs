@@ -24,7 +24,7 @@ export function datosAnclados(base, propuesta) {
   const titulo = campo(propuesta?.nombre, 200), autor = campo(propuesta?.autor, 160);
   if (titulo && normalizar(titulo) === normalizar(out.nombre)) out.nombre = titulo;
   if (autor && tokens(autor).sort().join(' ') === tokens(out.autor).sort().join(' ')) out.autor = autor;
-  if (generos.includes(propuesta?.genero) && (!generoEspecifico(out.genero)
+  if (generos.includes(propuesta?.genero) && ((!generoEspecifico(out.genero) && (out.genero !== 'Novela' || generoEspecifico(propuesta.genero)))
       || (generoEspecifico(propuesta.genero) && !['Cuentos', 'Poesía', 'Teatro', 'Cómic', 'Juegos', 'Autoayuda'].includes(out.genero)))) {
     out.genero = propuesta.genero;
   }
@@ -58,10 +58,16 @@ export async function edicion(contexto, isbn) {
   const internacional = buscarFichas({isbn}, AbortSignal.any([signal, parar.signal]))
     .then(filas => filas[0]).catch(() => false);
   const respuestas = await Promise.allSettled(tareas);
-  let fuentes = respuestas.map(r => r.status === 'fulfilled' && r.value).filter(Boolean);
+  const fuentes = respuestas.map(r => r.status === 'fulfilled' && r.value).filter(Boolean);
   let otra;
-  if (!fuentes.some(f => f.autor)) {
-    otra = await internacional;
+  if (!fuentes.some(f => f.autor && f.genero)) {
+    // Una edición identificada no tiene que esperar a una fuente lenta solo
+    // para completar la materia. La IA aún puede proponerla con la ficha.
+    if (fuentes.some(f => f.autor)) {
+      const reloj = setTimeout(() => parar.abort(), 1200);
+      otra = await internacional;
+      clearTimeout(reloj);
+    } else otra = await internacional;
     if (otra) fuentes.push(otra);
   } else parar.abort();
   if (!fuentes.length) {
@@ -81,8 +87,10 @@ export async function edicion(contexto, isbn) {
 export async function porTexto(contexto, consulta) {
   const {signal} = contexto.request;
   const titulo = consulta.titulos[0];
+  const apellido = tokens(consulta.autores[0]).at(-1);
+  const busqueda = apellido?.length >= 3 && !tokens(titulo).includes(apellido) ? titulo + ' ' + apellido : titulo;
   const argentina = titulo.length >= 3 && titulo.length <= 100 ?
-    sbs(titulo, signal).then(filas => filas.map(ficha)) : Promise.resolve([]);
+    sbs(busqueda, signal).then(filas => filas.map(ficha)) : Promise.resolve([]);
   const resultados = await Promise.allSettled([argentina, buscarFichas(consulta, signal)]);
   const fichas = resultados.flatMap(r => r.status === 'fulfilled' ? r.value : []);
   if (!fichas.length && resultados.some(r => r.status === 'rejected')) throw new Error('sin-conexion');

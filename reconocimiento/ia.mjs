@@ -61,7 +61,7 @@ export async function consultarIA(contexto, instruccion, imagen = '') {
         chat_template_kwargs: {enable_thinking: false},
         max_tokens: imagen ? 190 : 140, temperature: 0
       }),
-      new Promise((_, reject) => { reloj = setTimeout(() => reject(new Error('demora')), imagen ? 14000 : 6000); })
+      new Promise((_, reject) => { reloj = setTimeout(() => reject(new Error('demora')), imagen ? 21500 : 4400); })
     ]);
     const texto = datos?.choices?.[0]?.message?.content ?? datos?.response;
     if (texto && typeof texto === 'object') return texto;
@@ -73,7 +73,7 @@ export async function consultarIA(contexto, instruccion, imagen = '') {
 
 export async function analizarPortada(contexto, imagen) {
   const datos = await consultarIA(contexto,
-    'Identificá UN libro a partir de esta imagen. Transcribí el título completo en el idioma impreso y los autores tal como aparecen, con mayúsculas y acentos normales. Uní los renglones del título. Distinguí autor de editorial, colección, recomendación, faja y traductor. No inventes nombres ni completes texto ausente. Si hay más de una portada, no es un libro o el título no es legible, devolvé {}. Dejá vacíos los datos ilegibles. Devolvé {"nombre":"","autor":"","genero":"","seguro":true}. seguro solo puede ser true si título y autor se leen sin duda.', imagen);
+    'Identificá UN libro a partir de esta imagen. Transcribí solo el título principal en el idioma impreso, sin repetir la firma, subtítulos ni nombre de colección. Escribí autor y título por separado, con tildes y mayúsculas normales. Uní los renglones del título. Distinguí autor de editorial, colección, recomendación, faja y traductor. No inventes nombres ni completes texto ausente. Si hay más de una portada, no es un libro o el título no es legible, devolvé {}. Dejá vacíos los datos ilegibles. Devolvé {"nombre":"","autor":"","genero":"","seguro":true}. seguro solo puede ser true si título y autor se leen sin duda.', imagen);
   const nombre = campo(datos?.nombre, 200);
   const autor = campo(datos?.autor, 160);
   if (!nombre || !/[\p{L}\d]/u.test(nombre)) return null;

@@ -1,7 +1,9 @@
-import { buscarFichas, codigosISBN } from '../../lector/fichas.mjs';
+import { edicion, porTexto } from '../../reconocimiento/ediciones.mjs';
+import { codigosISBN } from '../../lector/fichas.mjs';
 import { normalizar } from '../../lector/genero.mjs';
 
-export async function onRequestGet({request, waitUntil}) {
+export async function onRequestGet(contexto) {
+  const {request, waitUntil} = contexto;
   const url = new URL(request.url);
   const isbn = url.searchParams.get('isbn') || '';
   const pistas = (nombre, cantidad) => [...new Set(url.searchParams.getAll(nombre).slice(0, cantidad)
@@ -12,7 +14,7 @@ export async function onRequestGet({request, waitUntil}) {
     return Response.json({error: 'consulta-invalida'}, {status: 400});
   }
 
-  url.search = '';
+  url.search = '?v=4';
   if (isbn) url.searchParams.set('isbn', isbn);
   else {
     for (const titulo of titulos) url.searchParams.append('titulo', titulo);
@@ -24,15 +26,15 @@ export async function onRequestGet({request, waitUntil}) {
   if (anterior) return anterior;
 
   try {
-    const fichas = await buscarFichas({isbn, titulos, autores}, request.signal);
+    const fichas = isbn ? await edicion(contexto, isbn) : await porTexto(contexto, {titulos, autores});
     const completa = fichas.some(ficha => ficha.nombre && ficha.autor && ficha.genero);
     const respuesta = Response.json({fichas}, {
       headers: {
-        'Cache-Control': completa ? 'public, max-age=3600' : 'public, max-age=300',
+        'Cache-Control': completa ? 'public, max-age=43200' : 'no-store',
         'X-Content-Type-Options': 'nosniff'
       }
     });
-    if (cache) waitUntil(cache.put(clave, respuesta.clone()).catch(() => {}));
+    if (cache && completa) waitUntil(cache.put(clave, respuesta.clone()).catch(() => {}));
     return respuesta;
   } catch {
     return Response.json({error: 'catalogo-no-disponible'}, {

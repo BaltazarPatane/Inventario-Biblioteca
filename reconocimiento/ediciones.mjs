@@ -1,0 +1,95 @@
+import {buscarFichas, codigosISBN, compararPortada} from '../lector/fichas.mjs';
+import {normalizar, generoEspecifico} from '../lector/genero.mjs';
+import {sbs, googleLibros, agapea} from './catalogos.mjs';
+import {campo, consultarIA, generos} from './ia.mjs';
+
+const tokens = valor => normalizar(valor).split(' ').filter(Boolean);
+const limpiar = texto => texto?.replace(/\s*\.?\s*-\s*\d+\.?\s*(?:edici[oó]n|ed\.?)$/i, '').trim() || '';
+const ficha = ({nombre, autor, genero}) => ({
+  nombre: limpiar(nombre).slice(0, 200), autor: (autor || '').slice(0, 160), genero: (genero || '').slice(0, 100)
+});
+
+function mismaObra(a, b) {
+  const x = normalizar(a.nombre), y = normalizar(b.nombre);
+  if (!x || !y || !(x === y || x.startsWith(y + ' ') || y.startsWith(x + ' '))) return false;
+  if (!a.autor || !b.autor) return true;
+  const firma = tokens(a.autor).filter(t => t.length > 2);
+  return firma.some(t => tokens(b.autor).includes(t)) || normalizar(a.autor) === normalizar(b.autor);
+}
+
+export function datosAnclados(base, propuesta) {
+  // El modelo puede arreglar mayúsculas, tildes y el orden del nombre.
+  // Ni el título ni los nombres pueden provenir de la memoria del modelo.
+  const out = ficha(base);
+  const titulo = campo(propuesta?.nombre, 200), autor = campo(propuesta?.autor, 160);
+  if (titulo && normalizar(titulo) === normalizar(out.nombre)) out.nombre = titulo;
+  if (autor && tokens(autor).sort().join(' ') === tokens(out.autor).sort().join(' ')) out.autor = autor;
+  if (generos.includes(propuesta?.genero) && (!generoEspecifico(out.genero)
+      || (generoEspecifico(propuesta.genero) && !['Cuentos', 'Poesía', 'Teatro', 'Cómic', 'Juegos', 'Autoayuda'].includes(out.genero)))) {
+    out.genero = propuesta.genero;
+  }
+  return out;
+}
+
+async function catalogar(contexto, registro) {
+  const original = ficha(registro);
+  if (!original.autor || !contexto.env?.AI) return original;
+  try {
+    const pistas = { ...original, materia: registro.temas?.slice(-230), rotulo: registro.etiqueta?.slice(0, 180) };
+    const datos = await consultarIA(contexto, 'Normalizá la ficha de esta edición. Devolvé {"nombre":"","autor":"","genero":""}. Corregí mayúsculas, acentos y el orden de nombres y apellidos sin agregar ni quitar palabras. El título debe estar en el idioma impreso. Para género priorizá materia y obra, no el nombre del autor o palabras sueltas del título. Datos: ' + JSON.stringify(pistas));
+    return datosAnclados(original, datos);
+  } catch { return original; }
+}
+
+export async function edicion(contexto, isbn) {
+  const codigos = codigosISBN(isbn);
+  if (!codigos.length) return [];
+  const signal = contexto.request.signal;
+  const argentina = /^978(?:950|987|631)/.test(isbn);
+  const espana = /^97884/.test(isbn);
+  const tareas = [
+    ...(argentina || espana ? [sbs(isbn, signal, codigos).then(filas => filas[0])] : []),
+    ...(espana ? [agapea(codigos, signal)] : []),
+    googleLibros(codigos, signal)
+  ];
+  // Mientras se buscan ediciones locales, los catálogos internacionales
+  // pueden resolver las que ya no están a la venta.
+  const parar = new AbortController();
+  const internacional = buscarFichas({isbn}, AbortSignal.any([signal, parar.signal]))
+    .then(filas => filas[0]).catch(() => false);
+  const respuestas = await Promise.allSettled(tareas);
+  let fuentes = respuestas.map(r => r.status === 'fulfilled' && r.value).filter(Boolean);
+  let otra;
+  if (!fuentes.some(f => f.autor)) {
+    otra = await internacional;
+    if (otra) fuentes.push(otra);
+  } else parar.abort();
+  if (!fuentes.length) {
+    if (otra === false || respuestas.some(r => r.status === 'rejected')) throw new Error('sin-conexion');
+    return [];
+  }
+  const base = {...fuentes[0]};
+  for (const otra of fuentes.slice(1)) {
+    if (!mismaObra(base, otra)) continue;
+    if (normalizar(base.nombre) === normalizar(otra.nombre) && otra.nombre !== otra.nombre.toUpperCase()) base.nombre = otra.nombre;
+    if (otra.autor && (!base.autor || tokens(otra.autor).sort().join(' ') === tokens(base.autor).sort().join(' '))) base.autor = otra.autor;
+    if (!base.genero && otra.genero) base.genero = otra.genero;
+  }
+  return [await catalogar(contexto, base)];
+}
+
+export async function porTexto(contexto, consulta) {
+  const {signal} = contexto.request;
+  const titulo = consulta.titulos[0];
+  const argentina = titulo.length >= 3 && titulo.length <= 100 ?
+    sbs(titulo, signal).then(filas => filas.map(ficha)) : Promise.resolve([]);
+  const resultados = await Promise.allSettled([argentina, buscarFichas(consulta, signal)]);
+  const fichas = resultados.flatMap(r => r.status === 'fulfilled' ? r.value : []);
+  if (!fichas.length && resultados.some(r => r.status === 'rejected')) throw new Error('sin-conexion');
+  const mejor = compararPortada(consulta, fichas).ficha;
+  if (mejor?.autor && !generoEspecifico(mejor.genero)) {
+    const completa = await catalogar(contexto, mejor);
+    if (completa.genero) fichas.unshift(completa);
+  }
+  return fichas;
+}

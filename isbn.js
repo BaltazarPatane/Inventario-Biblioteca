@@ -74,7 +74,7 @@ function bindISBN(editor, changed) {
     const url = new URL('api/libros', document.baseURI);
     url.search = params;
     const response = await fetch(url, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(14000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(23000)]),
       credentials: 'omit'
     });
     const isJSON = response.headers.get('Content-Type')?.includes('application/json');
@@ -83,7 +83,7 @@ function bindISBN(editor, changed) {
       books = (await response.json()).fichas;
     } else if (response.status === 404 || response.ok && !isJSON) {
       // Una copia estática sigue pudiendo consultar los catálogos abiertos.
-      const {buscarFichas} = await import('./lector/fichas.mjs?v=2');
+      const {buscarFichas} = await import('./lector/fichas.mjs?v=3');
       books = await buscarFichas(query, signal);
     }
     if (!Array.isArray(books)) throw new Error('catalogo-no-disponible');
@@ -169,7 +169,7 @@ function bindISBN(editor, changed) {
     const {signal} = lookup;
     const current = () => !signal.aborted && editor.open;
     try {
-      const {compararPortada} = await import('./lector/fichas.mjs?v=2');
+      const {compararPortada} = await import('./lector/fichas.mjs?v=3');
       if (!current()) return;
       const local = catalog.search('').filter(book => book.id !== original.id);
       const localMatch = compararPortada(photo, local);

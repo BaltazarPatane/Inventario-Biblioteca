@@ -5,6 +5,10 @@ const INVENTAIRE = 'https://inventaire.io/api/';
 const lista = value => Array.isArray(value) ? value : [];
 const limpio = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 const unicos = values => [...new Set(values.filter(Boolean))];
+const generosWikidata = new Map([
+  ['wd:Q24925', 'Ciencia ficción'], ['wd:Q12132683', 'Ciencia ficción'],
+  ['wd:Q132311', 'Fantasía'], ['wd:Q49084', 'Cuentos'], ['wd:Q8261', 'Novela']
+]);
 
 export function codigosISBN(isbn) {
   if (!/^(?:978\d{10}|979[1-9]\d{9})$/.test(isbn)) return [];
@@ -33,8 +37,8 @@ function tieneISBN(registro, codigos) {
   return codigos.some(codigo => registro.includes(codigo));
 }
 
-async function json(uri, signal, missing = false) {
-  const timeout = AbortSignal.timeout(3800);
+async function json(uri, signal, {missing = false, limite = 5000} = {}) {
+  const timeout = AbortSignal.timeout(limite);
   const response = await fetch(uri, {
     credentials: 'omit', referrerPolicy: 'no-referrer',
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout
@@ -86,9 +90,9 @@ const rotulo = entity => limpio(entity?.labels?.es || entity?.labels?.en
 async function entidades(uris, signal, relatives) {
   if (!uris.length) return {};
   const url = new URL('entities/by-uris', INVENTAIRE);
-  url.search = new URLSearchParams({uris: uris.join('|'), attributes: 'info|labels|claims'});
+  url.search = new URLSearchParams({uris: uris.join('|'), attributes: 'info|labels|claims', lang: 'es'});
   if (relatives) url.searchParams.set('relatives', relatives);
-  const resultado = await json(url, signal, true);
+  const resultado = await json(url, signal, {missing: true, limite: 6500});
   const datos = resultado.entities || {};
   for (const uri of uris) {
     const destino = resultado.redirects?.[uri];
@@ -181,16 +185,18 @@ async function portadaOpenLibrary(parametros, signal) {
 
 async function portadaInventaire(titulo, signal) {
   const url = new URL('search', INVENTAIRE);
-  url.search = new URLSearchParams({search: titulo, types: 'works', lang: 'es', limit: '5'});
-  const respuesta = await json(url, signal);
+  url.search = new URLSearchParams({search: titulo, types: 'work', lang: 'es', limit: '5'});
+  const respuesta = await json(url, signal, {limite: 6500});
   const resultados = lista(respuesta.results).filter(obra => entidadURI(obra.uri) && parecido(obra.label, titulo) >= .72);
   const obras = await entidades(resultados.map(obra => obra.uri), signal, 'wdt:P50');
-  const generos = unicos(resultados.flatMap(obra => propiedad(obras[obra.uri], 136))).filter(entidadURI).slice(0, 10);
-  const etiquetas = await entidades(generos, signal);
+  const idsGenero = resultados.map(obra => propiedad(obras[obra.uri], 136));
+  const pendientes = unicos(idsGenero.flatMap(ids => ids.some(id => generoEspecifico(generosWikidata.get(id))) ? []
+    : ids.filter(id => entidadURI(id) && !generosWikidata.has(id)))).slice(0, 10);
+  const etiquetas = await entidades(pendientes, signal).catch(() => ({}));
   return resultados.map(resultado => {
     const obra = obras[resultado.uri];
     const autores = propiedad(obra, 50).map(id => rotulo(obras[id]));
-    const temas = propiedad(obra, 136).map(id => rotulo(etiquetas[id])).filter(Boolean);
+    const temas = propiedad(obra, 136).map(id => generosWikidata.get(id) || rotulo(etiquetas[id])).filter(Boolean);
     const resultadoFicha = ficha(resultado.label, autores, temas);
     resultadoFicha.genero ||= elegirGenero([], limpio(resultado.description));
     return resultadoFicha;
@@ -201,6 +207,9 @@ async function porPortada(titulos, autores, signal) {
   const inicio = Date.now();
   const titulo = titulos.find(value => palabras(value).length);
   if (!titulo) return [];
+  const consultaInventaire = new AbortController();
+  const signalInventaire = signal ? AbortSignal.any([signal, consultaInventaire.signal]) : consultaInventaire.signal;
+  const inventaire = portadaInventaire(titulo, signalInventaire).catch(() => []);
   const apellido = palabras(autores[0]).at(-1);
   let encontrados = [];
   let falla;
@@ -211,7 +220,10 @@ async function porPortada(titulos, autores, signal) {
     if (apellido?.length >= 4 && !palabras(titulo).includes(apellido)) parametros.author = apellido;
     encontrados = await portadaOpenLibrary(parametros, signal);
     const coincidencia = compararPortada({titulos, autores}, encontrados).ficha;
-    if (coincidencia?.autor && generoEspecifico(coincidencia.genero)) return encontrados;
+    if (coincidencia?.autor && generoEspecifico(coincidencia.genero)) {
+      consultaInventaire.abort();
+      return encontrados;
+    }
   } catch (error) {
     falla = error;
   }
@@ -237,7 +249,7 @@ async function porPortada(titulos, autores, signal) {
     if (signal?.aborted) throw signal.reason;
     return portadaOpenLibrary({q: consultas.join(' OR ')}, signal);
   };
-  const alternativas = await Promise.allSettled([difusa(), portadaInventaire(titulo, signal)]);
+  const alternativas = await Promise.allSettled([difusa(), inventaire]);
   const fichas = encontrados.concat(...alternativas.filter(resultado => resultado.status === 'fulfilled').map(resultado => resultado.value));
   if (!fichas.length && falla && alternativas.every(resultado => resultado.status === 'rejected')) throw falla;
   return fichas;

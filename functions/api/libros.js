@@ -25,9 +25,10 @@ export async function onRequestGet({request, waitUntil}) {
 
   try {
     const fichas = await buscarFichas({isbn, titulos, autores}, request.signal);
+    const completa = fichas.some(ficha => ficha.nombre && ficha.autor && ficha.genero);
     const respuesta = Response.json({fichas}, {
       headers: {
-        'Cache-Control': fichas.length ? 'public, max-age=3600' : 'public, max-age=300',
+        'Cache-Control': completa ? 'public, max-age=3600' : 'public, max-age=300',
         'X-Content-Type-Options': 'nosniff'
       }
     });

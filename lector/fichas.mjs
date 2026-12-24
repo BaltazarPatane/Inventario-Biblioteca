@@ -1,7 +1,7 @@
-import { elegirGenero, normalizar } from './genero.mjs';
+import { elegirGenero, generoEspecifico, normalizar } from './genero.mjs';
 
 const OL = 'https://openlibrary.org/';
-const INVENTAIRE = 'https://inventaire.io/api/entities/by-uris';
+const INVENTAIRE = 'https://inventaire.io/api/';
 const lista = value => Array.isArray(value) ? value : [];
 const limpio = value => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 const unicos = values => [...new Set(values.filter(Boolean))];
@@ -85,7 +85,7 @@ const rotulo = entity => limpio(entity?.labels?.es || entity?.labels?.en
 
 async function entidades(uris, signal, relatives) {
   if (!uris.length) return {};
-  const url = new URL(INVENTAIRE);
+  const url = new URL('entities/by-uris', INVENTAIRE);
   url.search = new URLSearchParams({uris: uris.join('|'), attributes: 'info|labels|claims'});
   if (relatives) url.searchParams.set('relatives', relatives);
   const resultado = await json(url, signal, true);
@@ -119,10 +119,11 @@ function combinarEdiciones(fichas) {
   const [primera, ...resto] = fichas.filter(Boolean);
   if (!primera) return [];
   const compatibles = resto.filter(item => parecido(primera.nombre, item.nombre) >= .72);
+  const generos = [primera, ...compatibles].map(item => item.genero);
   return [{
     nombre: primera.nombre,
     autor: primera.autor || compatibles.find(item => item.autor)?.autor || '',
-    genero: primera.genero || compatibles.find(item => item.genero)?.genero || ''
+    genero: generos.find(generoEspecifico) || generos.find(Boolean) || ''
   }];
 }
 
@@ -132,7 +133,7 @@ async function porISBN(codigos, signal) {
   let falla;
   try {
     encontrada = await isbnOpenLibrary(codigos, signal);
-    if (encontrada?.autor && encontrada.genero) return combinarEdiciones([encontrada]);
+    if (encontrada?.autor && generoEspecifico(encontrada.genero)) return combinarEdiciones([encontrada]);
   } catch (error) {
     falla = error;
   }
@@ -165,14 +166,63 @@ function palabras(titulo) {
 
 const termino = palabra => palabra + (palabra.length >= 5 ? '~1' : '');
 
+async function portadaOpenLibrary(parametros, signal) {
+  const url = new URL('search.json', OL);
+  url.search = new URLSearchParams({
+    ...parametros, lang: 'es', limit: '10',
+    fields: 'key,title,alternative_title,author_name,subject,editions,editions.key,editions.title'
+  });
+  const datos = await json(url, signal);
+  return lista(datos.docs).filter(obra => limpio(obra.title)).map(obra => ficha(
+    obra.title, lista(obra.author_name), lista(obra.subject),
+    [...lista(obra.editions?.docs).map(edicion => edicion.title), ...lista(obra.alternative_title)]
+  ));
+}
+
+async function portadaInventaire(titulo, signal) {
+  const url = new URL('search', INVENTAIRE);
+  url.search = new URLSearchParams({search: titulo, types: 'works', lang: 'es', limit: '5'});
+  const respuesta = await json(url, signal);
+  const resultados = lista(respuesta.results).filter(obra => entidadURI(obra.uri) && parecido(obra.label, titulo) >= .72);
+  const obras = await entidades(resultados.map(obra => obra.uri), signal, 'wdt:P50');
+  const generos = unicos(resultados.flatMap(obra => propiedad(obras[obra.uri], 136))).filter(entidadURI).slice(0, 10);
+  const etiquetas = await entidades(generos, signal);
+  return resultados.map(resultado => {
+    const obra = obras[resultado.uri];
+    const autores = propiedad(obra, 50).map(id => rotulo(obras[id]));
+    const temas = propiedad(obra, 136).map(id => rotulo(etiquetas[id])).filter(Boolean);
+    const resultadoFicha = ficha(resultado.label, autores, temas);
+    resultadoFicha.genero ||= elegirGenero([], limpio(resultado.description));
+    return resultadoFicha;
+  }).filter(obra => obra.autor);
+}
+
 async function porPortada(titulos, autores, signal) {
+  const inicio = Date.now();
+  const titulo = titulos.find(value => palabras(value).length);
+  if (!titulo) return [];
+  const apellido = palabras(autores[0]).at(-1);
+  let encontrados = [];
+  let falla;
+  try {
+    // La búsqueda por campo conserva las traducciones que pueden quedar afuera
+    // en una búsqueda difusa de todas las palabras.
+    const parametros = {title: titulo};
+    if (apellido?.length >= 4 && !palabras(titulo).includes(apellido)) parametros.author = apellido;
+    encontrados = await portadaOpenLibrary(parametros, signal);
+    const coincidencia = compararPortada({titulos, autores}, encontrados).ficha;
+    if (coincidencia?.autor && generoEspecifico(coincidencia.genero)) return encontrados;
+  } catch (error) {
+    falla = error;
+  }
+  if (signal?.aborted) throw signal.reason;
+
   const consultas = unicos(titulos.map(titulo => {
     const terminos = palabras(titulo).slice(0, 7);
     if (!terminos.length) return '';
     return 'title:(' + terminos.map(termino).join(' AND ') + ')';
   }));
-  if (!consultas.length) return [];
-  const fragmentos = palabras(titulos[0]).filter(palabra => palabra.length >= 4).slice(0, 4);
+  const fragmentos = palabras(titulo).filter(palabra => palabra.length >= 4).slice(0, 4);
   const firmas = unicos(autores.map(autor => {
     const partes = palabras(autor).slice(0, 5);
     return partes.length >= 2 ? 'author:(' + partes.map(termino).join(' AND ') + ')' : '';
@@ -180,16 +230,17 @@ async function porPortada(titulos, autores, signal) {
   if (fragmentos.length && firmas.length) {
     consultas.push('((' + firmas.join(' OR ') + ') AND title:(' + fragmentos.map(termino).join(' OR ') + '))');
   }
-  const url = new URL('search.json', OL);
-  url.search = new URLSearchParams({
-    q: consultas.join(' OR '), lang: 'es', limit: '12',
-    fields: 'title,alternative_title,author_name,subject,editions,editions.title'
-  });
-  const datos = await json(url, signal);
-  return lista(datos.docs).filter(obra => limpio(obra.title)).map(obra => ficha(
-    obra.title, lista(obra.author_name), lista(obra.subject),
-    [...lista(obra.editions?.docs).map(edicion => edicion.title), ...lista(obra.alternative_title)]
-  ));
+  const difusa = async () => {
+    if (falla?.status === 429) return [];
+    const espera = inicio + 1050 - Date.now();
+    if (espera > 0) await new Promise(resolve => setTimeout(resolve, espera));
+    if (signal?.aborted) throw signal.reason;
+    return portadaOpenLibrary({q: consultas.join(' OR ')}, signal);
+  };
+  const alternativas = await Promise.allSettled([difusa(), portadaInventaire(titulo, signal)]);
+  const fichas = encontrados.concat(...alternativas.filter(resultado => resultado.status === 'fulfilled').map(resultado => resultado.value));
+  if (!fichas.length && falla && alternativas.every(resultado => resultado.status === 'rejected')) throw falla;
+  return fichas;
 }
 
 export async function buscarFichas({isbn = '', titulos = [], autores = []}, signal) {
@@ -238,13 +289,16 @@ export function compararPortada(foto, fichas) {
       const autores = foto.autores.filter(valor => parecido(valor, pista.impreso) < .86);
       const autor = Math.max(0, ...autores.map(valor => autorEnPortada(ficha.autor, valor)));
       if (pista.similitud < .86 && autor < .85) continue;
-      const clave = normalizar(nombre) + '/' + normalizar(ficha.autor);
+      const clave = normalizar(nombre) + '/' + normalizar(ficha.autor?.split(',')[0]);
       const confianza = pista.similitud + autor * .32 - .035 * pista.orden;
       const suficiente = (pista.similitud >= .83 && autor >= .85)
         || (pista.similitud >= .93 && pista.orden === 0 && palabras(nombre).join('').length >= 9);
       const previa = sugerencias.get(clave);
-      if (!previa || confianza > previa.confianza || ficha.genero && !previa.genero) {
-        sugerencias.set(clave, {nombre, autor: ficha.autor, genero: ficha.genero, confianza, suficiente});
+      const genero = generoEspecifico(ficha.genero) ? ficha.genero : previa?.genero || ficha.genero;
+      if (!previa || confianza > previa.confianza || confianza === previa.confianza && ficha.genero && !previa.genero) {
+        sugerencias.set(clave, {nombre, autor: ficha.autor, genero, confianza, suficiente});
+      } else if (!generoEspecifico(previa.genero)) {
+        previa.genero = genero;
       }
     }
   }

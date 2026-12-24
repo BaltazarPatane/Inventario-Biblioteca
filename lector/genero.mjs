@@ -31,6 +31,7 @@ const materias = [
   [/\b(fiction|ficcion)\b/, 'Ficción']
 ];
 const genericos = new Set(['Ficción', 'Novela', 'No ficción']);
+export const generoEspecifico = genero => !!genero && !genericos.has(genero);
 
 // Clasificador multinomial de Bayes, entrenado con ejemplos cortos de materias
 // y sinopsis. Con poca evidencia deja el género para revisión manual.
@@ -106,11 +107,10 @@ function inferir(texto) {
 
 export function elegirGenero(etiquetas, descripcion = '') {
   const temas = etiquetas.map(value => typeof value === 'string' ? value : value?.name || '');
-  let amplio = '';
-  for (const tema of temas) {
-    const etiqueta = materias.find(([patron]) => patron.test(normalizar(tema)))?.[1];
-    if (etiqueta && !genericos.has(etiqueta)) return etiqueta;
-    if (!amplio || amplio === 'Ficción') amplio = etiqueta || amplio;
-  }
+  const claves = temas.map(normalizar);
+  const coincidencias = materias.filter(([patron]) => claves.some(tema => patron.test(tema)));
+  const especifico = coincidencias.find(([, etiqueta]) => !genericos.has(etiqueta))?.[1];
+  if (especifico) return especifico;
+  const amplio = coincidencias[0]?.[1] || '';
   return inferir(temas.join(' ') + ' ' + descripcion) || amplio;
 }

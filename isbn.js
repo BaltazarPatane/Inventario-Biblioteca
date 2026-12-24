@@ -83,7 +83,7 @@ function bindISBN(editor, changed) {
       books = (await response.json()).fichas;
     } else if (response.status === 404 || response.ok && !isJSON) {
       // Una copia estática sigue pudiendo consultar los catálogos abiertos.
-      const {buscarFichas} = await import('./lector/fichas.mjs?v=1');
+      const {buscarFichas} = await import('./lector/fichas.mjs?v=2');
       books = await buscarFichas(query, signal);
     }
     if (!Array.isArray(books)) throw new Error('catalogo-no-disponible');
@@ -169,7 +169,7 @@ function bindISBN(editor, changed) {
     const {signal} = lookup;
     const current = () => !signal.aborted && editor.open;
     try {
-      const {compararPortada} = await import('./lector/fichas.mjs?v=1');
+      const {compararPortada} = await import('./lector/fichas.mjs?v=2');
       if (!current()) return;
       const local = catalog.search('').filter(book => book.id !== original.id);
       const localMatch = compararPortada(photo, local);

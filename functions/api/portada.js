@@ -35,10 +35,8 @@ export async function onRequestPost(contexto) {
   if (!size || size > MAX) return respuesta({error: 'tamano'}, 413);
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (!jpegValido(bytes)) return respuesta({error: 'imagen'}, 400);
-  let binario = '';
-  for (let i = 0; i < bytes.length; i += 8192) binario += String.fromCharCode(...bytes.subarray(i, i + 8192));
   try {
-    const lectura = await analizarPortada(contexto, btoa(binario));
+    const lectura = await analizarPortada(contexto, codificar(bytes));
     const ficha = await verificarLectura(lectura, request.signal);
     return respuesta({ficha});
   } catch (error) {
@@ -46,4 +44,11 @@ export async function onRequestPost(contexto) {
       /429|quota|limit/i.test(error.message) ? 'limite' : 'servicio';
     return respuesta({error: motivo}, motivo === 'limite' ? 429 : 503);
   }
+}
+
+function codificar(bytes) {
+  if (typeof bytes.toBase64 === 'function') return bytes.toBase64();
+  let binario = '';
+  for (let i = 0; i < bytes.length; i += 8192) binario += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(binario);
 }

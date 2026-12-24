@@ -1,3 +1,20 @@
+// Reintentar una sola vez ante una caída transitoria del servidor. Nunca
+// repetir una consulta cancelada, una limitación de uso o una ficha vacía.
+async function consultaBiblioteca(url, opciones) {
+  const inicio = Date.now();
+  const transitoria = res => res.status >= 500 && !res.headers.get('Content-Type')?.includes('application/json');
+  let respuesta;
+  try {
+    respuesta = await fetch(url, opciones);
+    if (!transitoria(respuesta)) return respuesta;
+  } catch (error) {
+    if (opciones.signal.aborted || Date.now() - inicio > 11000) throw error;
+  }
+  if (respuesta && (opciones.signal.aborted || Date.now() - inicio > 11000)) return respuesta;
+  await new Promise(resolve => setTimeout(resolve, 400));
+  return fetch(url, opciones);
+}
+
 // La ficha se arma en el formulario. Guardar libro realiza la escritura.
 function bindISBN(editor, changed) {
   const form = editor.querySelector('form');
@@ -85,7 +102,7 @@ function bindISBN(editor, changed) {
     if (query.isbn) params.set('isbn', query.isbn);
     for (const title of query.titulos || []) params.append('titulo', title.slice(0, 140));
     for (const author of (query.autores || []).slice(0, 2)) params.append('autor', author.slice(0, 140));
-    params.set('v', '5');
+    params.set('v', '6');
     const key = params.toString();
     if (cache.has(key)) return cache.get(key);
     const url = new URL('api/libros', document.baseURI);
@@ -96,7 +113,7 @@ function bindISBN(editor, changed) {
     const timeout = setTimeout(abort, 25000);
     let response;
     try {
-      response = await fetch(url, {signal: controller.signal, credentials: 'omit'});
+      response = await consultaBiblioteca(url, {signal: controller.signal, credentials: 'omit'});
     } finally {
       clearTimeout(timeout);
       signal.removeEventListener('abort', abort);
@@ -207,7 +224,7 @@ function bindISBN(editor, changed) {
     }
     changed();
     if (photo.opciones?.length) {
-      coverMessage('Hay varios tomos posibles. Elegí el de tu portada.');
+      coverMessage('Hay varias coincidencias. Elegí la de tu portada.');
       for (const opcion of photo.opciones) option(opcion, photo);
       review.scrollIntoView({block: 'nearest'});
       return;
@@ -298,6 +315,7 @@ function bindISBN(editor, changed) {
       automatic.delete(field.name);
       if (field.value.trim()) touched.add(field.name);
       else touched.delete(field.name);
+      if (field.name === 'nombre' && !field.value.trim()) clearSuggestions();
       if (field.name !== 'genero' && !review.hidden) {
         cancel();
         coverMessage();

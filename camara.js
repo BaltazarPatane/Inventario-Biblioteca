@@ -216,7 +216,7 @@
     let body = await jpeg(.83);
     if (body?.size > 480 * 1024) body = await jpeg(.65);
     if (!body || body.size > 480 * 1024 || signal.aborted) return null;
-    const response = await fetch(new URL('api/portada', document.baseURI), {
+    const response = await consultaBiblioteca(new URL('api/portada', document.baseURI), {
       method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
       headers: {'Content-Type': 'image/jpeg', 'X-Biblioteca': 'portada'}, body, signal
     });

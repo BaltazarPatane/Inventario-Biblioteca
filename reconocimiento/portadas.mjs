@@ -29,7 +29,13 @@ export function contrastar(lectura, filas) {
   const titulo = normalizar(lectura.nombre);
   const candidatas = filas.filter(f => mismaFirma(lectura.autor, f.autor));
   const exacta = candidatas.find(f => normalizar(f.nombre) === titulo);
-  const familia = candidatas.filter(f => normalizar(f.nombre).startsWith(titulo + ' '));
+  const raiz = normalizar(lectura.nombre.split(':')[0]);
+  const familia = candidatas.filter(f => {
+    const nombre = normalizar(f.nombre);
+    if (nombre === titulo || /[+]|\b(?:caja|pack|edici[oó]n|aniversario|estuche)\b|\(\d+ a[nñ]os\)/i.test(f.nombre)) return false;
+    return nombre.startsWith(titulo + ' ') || (raiz !== titulo && raiz.length >= 6
+      && normalizar(f.nombre.split(':')[0]) === raiz && nombre.includes(titulo.slice(raiz.length)));
+  });
   const variantes = [...new Map([exacta, ...familia].filter(Boolean)
     .map(f => [normalizar(f.nombre), f])).values()];
   if (variantes.length > 1) {
@@ -38,7 +44,10 @@ export function contrastar(lectura, filas) {
   }
   if (!exacta) return lectura;
   const catalogado = exacta.genero;
-  const genero = (generoEspecifico(catalogado) || !lectura.genero) ? catalogado : lectura.genero;
+  const especifico = lectura.genero === 'Realismo mágico' && catalogado === 'Fantasía'
+    || lectura.genero === 'Distopía' && catalogado === 'Ciencia ficción'
+    || lectura.genero === 'Novela psicológica' && catalogado === 'Ficción';
+  const genero = (!especifico && generoEspecifico(catalogado) || !lectura.genero) ? catalogado : lectura.genero;
   return {...lectura, genero, verificada: true, seguro: true};
 }
 
@@ -47,7 +56,11 @@ export async function verificarLectura(vision, signal) {
   if (!lectura?.autor) return lectura;
   const apellido = palabras(lectura.autor).at(-1);
   if (!apellido) return lectura;
-  const consulta = normalizar(lectura.nombre).split(' ').slice(0, 10).join(' ') + ' ' + apellido;
+  // En colecciones con nombre propio, los resultados por serie permiten
+  // detectar tomos aunque la foto solo muestre la parte común del título.
+  const raiz = normalizar(lectura.nombre.split(':')[0]);
+  const consulta = /^[a-z]{7,}$/.test(raiz) ? raiz :
+    normalizar(lectura.nombre).split(' ').slice(0, 10).join(' ') + ' ' + apellido;
   try {
     const filas = await sbs(consulta, AbortSignal.any([signal, AbortSignal.timeout(2800)]));
     return contrastar(lectura, filas);

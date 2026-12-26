@@ -46,7 +46,7 @@ async function reservar(request, unidades) {
   return true;
 }
 
-export async function consultarIA(contexto, instruccion, imagen = '') {
+export async function consultarIA(contexto, instruccion, imagen = '', demora = imagen ? 21500 : 4400) {
   const {env, request} = contexto;
   if (!env?.AI || request.signal.aborted) throw new Error('inactiva');
   if (!await reservar(request, imagen ? 2 : 1)) throw new Error('limite');
@@ -62,7 +62,7 @@ export async function consultarIA(contexto, instruccion, imagen = '') {
         chat_template_kwargs: {enable_thinking: false},
         max_tokens: imagen ? 190 : 140, temperature: 0
       }),
-      new Promise((_, reject) => { reloj = setTimeout(() => reject(new Error('demora')), imagen ? 21500 : 4400); })
+      new Promise((_, reject) => { reloj = setTimeout(() => reject(new Error('demora')), demora); })
     ]);
     const texto = datos?.choices?.[0]?.message?.content ?? datos?.response;
     if (texto && typeof texto === 'object') return texto;
@@ -72,9 +72,9 @@ export async function consultarIA(contexto, instruccion, imagen = '') {
   } finally { clearTimeout(reloj); }
 }
 
-export async function analizarPortada(contexto, imagen) {
+export async function analizarPortada(contexto, imagen, demora) {
   const datos = await consultarIA(contexto,
-    'Identificá UN libro a partir de esta imagen. Transcribí solo el título principal en el idioma impreso, sin repetir autor, bajadas comerciales ni nombre de colección. Conservá el número y el nombre del tomo si pertenece a una serie, aunque esté en una etiqueta. Escribí autor y título por separado, con tildes y mayúsculas normales. Uní los renglones del título. Distinguí autor de editorial, colección, recomendación, faja y traductor. No inventes nombres ni completes texto ausente. Si hay más de una portada, no es un libro o el título no es legible, devolvé {}. Dejá vacíos los datos ilegibles. Devolvé {"nombre":"","autor":"","genero":"","seguro":true}. seguro solo puede ser true si título y autor se leen sin duda.', imagen);
+    'Identificá UN libro a partir de esta imagen. Transcribí solo el título principal en el idioma impreso, sin repetir autor, bajadas comerciales ni nombre de colección. Conservá el número y el nombre del tomo si pertenece a una serie, aunque esté en una etiqueta. Escribí autor y título por separado, con tildes y mayúsculas normales. Uní los renglones del título. Distinguí autor de editorial, colección, recomendación, faja y traductor. No inventes nombres ni completes texto ausente. Si hay más de una portada, no es un libro o el título no es legible, devolvé {}. Dejá vacíos los datos ilegibles. Devolvé {"nombre":"","autor":"","genero":"","seguro":true}. seguro solo puede ser true si título y autor se leen sin duda.', imagen, demora);
   const nombre = campo(datos?.nombre, 200);
   const autor = campo(datos?.autor, 160);
   if (!nombre || !/[\p{L}\d]/u.test(nombre)) return null;

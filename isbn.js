@@ -115,7 +115,7 @@ function bindISBN(editor, changed) {
     if (query.isbn) params.set('isbn', query.isbn);
     for (const title of query.titulos || []) params.append('titulo', title.slice(0, 140));
     for (const author of (query.autores || []).slice(0, 2)) params.append('autor', author.slice(0, 140));
-    params.set('v', '7');
+    params.set('v', '8');
     const key = params.toString();
     if (cache.has(key)) return cache.get(key);
     const url = new URL('api/libros', document.baseURI);
@@ -141,7 +141,7 @@ function bindISBN(editor, changed) {
       books = await buscarFichas(query, signal);
     }
     if (!Array.isArray(books)) throw new Error('catalogo-no-disponible');
-    if (!signal.aborted && books.length) {
+    if (!signal.aborted && books.some(book => book.nombre && book.autor && book.genero)) {
       if (cache.size >= 40) cache.delete(cache.keys().next().value);
       cache.set(key, books);
     }
@@ -178,9 +178,14 @@ function bindISBN(editor, changed) {
         message('Este código corresponde a «' + book.nombre + '»' + (book.autor ? ' de ' + book.autor : '') + '. Revisá los datos que escribiste.', 'error');
         return;
       }
+      if (book.autor && automatic.has('nombre') && !form.elements.autor.value) clearSuggestions();
       fill(book);
       if (normalizeSearch(form.elements.nombre.value) !== normalizeSearch(book.nombre) && !copy) {
         message('El ISBN corresponde a «' + book.nombre + '». Revisá el título de la ficha.', 'found');
+      } else if (!form.elements.autor.value.trim()) {
+        message('La ficha de esta edición no trae autor. Reintentá o usá la portada.', 'retry');
+      } else if (book.autorDeCubierta && !duplicate) {
+        message('Leímos el autor en la portada del catálogo. Revisá la ficha antes de guardarla.', 'found');
       } else {
         message(duplicate || (missing()
           ? 'Encontramos la edición. Revisá los campos pendientes.'

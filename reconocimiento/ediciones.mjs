@@ -1,7 +1,9 @@
 import {buscarFichas, codigosISBN, compararPortada} from '../lector/fichas.mjs';
 import {normalizar, generoEspecifico} from '../lector/genero.mjs';
 import {sbs, googleLibros, agapea} from './catalogos.mjs';
-import {campo, consultarIA, generos} from './ia.mjs';
+import {campo, consultarIA, generos, analizarPortada} from './ia.mjs';
+import {codificar, jpegValido} from './jpeg.mjs';
+import {limpiarLectura} from './portadas.mjs';
 
 const tokens = valor => normalizar(valor).split(' ').filter(Boolean);
 const limpiar = texto => texto?.replace(/\s*\.?\s*-\s*\d+\.?\s*(?:edici[oó]n|ed\.?)$/i, '').trim() || '';
@@ -61,10 +63,32 @@ async function corroborarGenero(base, signal) {
   base.generoCorroborado = true;
 }
 
+// Solo una cubierta de la edición exacta puede suplir un autor ausente.
+// Construir la URL localmente y no seguir redirecciones ni enlaces de terceros.
+async function porCubierta(contexto, base, id, hasta) {
+  if (!contexto.env?.AI || !/^\d{1,12}$/.test(id) || hasta - Date.now() < 2800) return;
+  const url = 'https://covers.openlibrary.org/b/id/' + id + '-M.jpg?default=false';
+  const res = await fetch(url, {redirect: 'error', credentials: 'omit',
+    signal: AbortSignal.any([contexto.request.signal, AbortSignal.timeout(Math.min(4000, hasta - Date.now()))])});
+  if (!res.ok || !res.headers.get('content-type')?.startsWith('image/jpeg')
+      || Number(res.headers.get('content-length')) > 480 * 1024) return;
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const demora = hasta - Date.now();
+  if (demora < 1800 || !jpegValido(bytes)) return;
+  const datos = await analizarPortada(contexto, codificar(bytes), demora);
+  if (!datos?.seguro || !datos.autor) return;
+  const lectura = limpiarLectura(datos);
+  if (!lectura) return;
+  const titulo = normalizar(base.nombre), impreso = normalizar(lectura.nombre);
+  if (!titulo || !(impreso === titulo || (titulo.length >= 6 && impreso.startsWith(titulo + ' ')))) return;
+  return {...ficha(lectura), genero: base.genero || lectura.genero, autorDeCubierta: true};
+}
+
 export async function edicion(contexto, isbn) {
   const codigos = codigosISBN(isbn);
   if (!codigos.length) return [];
   const signal = contexto.request.signal;
+  const hasta = Date.now() + 21900;
   const argentina = /^978(?:950|987|631)/.test(isbn);
   const espana = /^97884/.test(isbn);
   const tareas = [
@@ -101,7 +125,21 @@ export async function edicion(contexto, isbn) {
     if (otra.autor && (!base.autor || tokens(otra.autor).sort().join(' ') === tokens(base.autor).sort().join(' '))) base.autor = otra.autor;
     if (!base.genero && otra.genero) base.genero = otra.genero;
   }
-  if ((argentina || espana) && base.autor && !fuentes.some(f => f.fuente === 'SBS' && f.genero)) {
+  // Algunas ediciones antiguas tienen una ficha más completa por ISBN-10.
+  const estado = respuestas.at(-1).reason?.status;
+  if (!base.autor && codigos[1] && !(estado >= 400 && estado < 500) && hasta - Date.now() > 6100) {
+    const corta = await googleLibros(codigos, AbortSignal.any([signal, AbortSignal.timeout(3200)]), true).catch(() => null);
+    if (corta?.autor && mismaObra(base, corta)) {
+      base.autor = corta.autor;
+      if (corta.nombre.length > base.nombre.length) base.nombre = corta.nombre;
+      base.genero ||= corta.genero;
+    }
+  }
+  if (!base.autor && otra?.idCubierta && mismaObra(base, otra)) {
+    const recuperada = await porCubierta(contexto, base, otra.idCubierta, hasta).catch(() => null);
+    if (recuperada) return [recuperada];
+  }
+  if ((argentina || espana) && base.autor && hasta - Date.now() > 6500 && !fuentes.some(f => f.fuente === 'SBS' && f.genero)) {
     // Si el catálogo adicional tarda o está caído, se conserva la edición.
     await corroborarGenero(base, signal).catch(() => {});
   }

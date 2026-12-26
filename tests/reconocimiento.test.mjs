@@ -308,3 +308,54 @@ test('La ficha respeta una categoría propia solo si los ejemplares de esa obra 
   assert.equal(genero([{...copia,autor:'Otro autor'}]),book.genero);
   assert.equal(genero([{...copia,genero:'Novela'}]),book.genero);
 });
+
+test('Una ficha parcial se completa por ISBN-10 solo si también coinciden el código y la obra', async t => {
+  const id = '9788439540120';
+  const fila = (k,v) => '<tr class="metadata_row"><td>'+k+'</td><td>'+v+'</td></tr>';
+  let titulo = 'Antígona. Edipo Rey';
+  stub(t, url => {
+    if (url.hostname === 'openlibrary.org' && url.pathname === '/api/books') {
+      return Response.json({['ISBN:'+id]:{title:'Antígona', identifiers:{isbn_10:['8439540124']}}});
+    }
+    if (url.hostname === 'books.google.com.ar' && url.searchParams.get('vid') === 'ISBN8439540124') {
+      return new Response(fila('Título',titulo)+fila('Autor','Sófocles')+fila('ISBN','8439540124'));
+    }
+    return new Response(null,{status:404});
+  });
+  const ctx = {request:new Request('https://test.invalid/api/libros?isbn='+id)};
+  assert.equal((await edicion(ctx,id))[0].autor,'Sófocles');
+  titulo = 'Otra obra';
+  assert.equal((await edicion(ctx,id))[0].autor,'');
+});
+
+test('La lectura de una portada del catálogo requiere ISBN exacto, título compatible y autor legible', async t => {
+  const id = '9788439540120';
+  const bytes = new Uint8Array([255,216,255,192,0,11,8,0,64,0,64,1,1,17,0,255,217]);
+  const seguras = [];
+  let cover = 'https://covers.openlibrary.org/b/id/12345-M.jpg';
+  stub(t, (url, init) => {
+    if (url.hostname === 'openlibrary.org' && url.pathname === '/api/books') {
+      return Response.json({['ISBN:'+id]:{title:'Antígona',identifiers:{isbn_10:['8439540124']},cover:{medium:cover}}});
+    }
+    if (url.hostname === 'covers.openlibrary.org') {
+      seguras.push([url.href,init.redirect]);
+      return new Response(bytes,{headers:{'Content-Type':'image/jpeg'}});
+    }
+    return new Response(null,{status:404});
+  });
+  const lectura = {nombre:'Antígona. Edipo Rey',autor:'Sófocles',seguro:true,genero:'Tragedia'};
+  const ctx = {request:new Request('https://test.invalid/api/libros?isbn='+id),
+    env:{AI:{run:async () => ({response:lectura})}}};
+  const [libro] = await edicion(ctx,id);
+  assert.equal(libro.autor,'Sófocles');
+  assert.equal(libro.autorDeCubierta,true);
+  assert.deepEqual(seguras[0],['https://covers.openlibrary.org/b/id/12345-M.jpg?default=false','error']);
+  lectura.seguro=false;
+  assert.equal((await edicion(ctx,id))[0].autor,'');
+  lectura.seguro=true;
+  lectura.nombre='Electra';
+  assert.equal((await edicion(ctx,id))[0].autor,'');
+  cover='https://otro.invalid/b/id/12345-M.jpg';
+  assert.equal((await edicion(ctx,id))[0].autor,'');
+  assert.equal(seguras.length,3);
+});

@@ -62,7 +62,13 @@ async function isbnOpenLibrary(codigos, signal) {
     if (!registro) continue;
     const ids = [...lista(registro.identifiers?.isbn_13), ...lista(registro.identifiers?.isbn_10)];
     if (ids.length && !tieneISBN(ids, codigos)) continue;
-    if (limpio(registro.title)) return ficha(registro.title, autoresOL(registro), lista(registro.subjects));
+    if (limpio(registro.title)) {
+      const libro = ficha(registro.title, autoresOL(registro), lista(registro.subjects));
+      // Conservar únicamente el ID numérico de una tapa vinculada al ISBN.
+      const id = limpio(registro.cover?.medium).match(/^https?:\/\/covers\.openlibrary\.org\/b\/id\/(\d{1,12})-M\.jpg$/i)?.[1];
+      if (id && ids.length && !libro.autor) libro.idCubierta = id;
+      return libro;
+    }
   }
   return null;
 }
@@ -126,6 +132,7 @@ function combinarEdiciones(fichas) {
   const generos = [primera, ...compatibles].map(item => item.genero);
   return [{
     nombre: primera.nombre,
+    ...(primera.idCubierta ? {idCubierta: primera.idCubierta} : {}),
     autor: primera.autor || compatibles.find(item => item.autor)?.autor || '',
     genero: generos.find(generoEspecifico) || generos.find(Boolean) || ''
   }];

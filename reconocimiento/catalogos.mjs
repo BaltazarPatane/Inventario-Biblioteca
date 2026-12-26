@@ -32,7 +32,7 @@ async function consultar(url, signal, html = false) {
     headers: {Accept: html ? 'text/html' : 'application/json'}
   });
   if (response.status === 404 || response.status === 204) return html ? '' : [];
-  if (!response.ok) throw new Error('fuente');
+  if (!response.ok) throw Object.assign(new Error('fuente'), {status: response.status});
   if (!html) return response.json();
   const bytes = await response.arrayBuffer();
   if (bytes.byteLength > 1800000) throw new Error('tamano');
@@ -117,8 +117,9 @@ export function deGoogle(html, codigos) {
   return {nombre: nombre.split(/\s+\/\s+/)[0], autor, genero: elegirGenero([temas]), temas, fuente: 'Google Libros'};
 }
 
-export async function googleLibros(codigos, signal) {
-  const url = 'https://books.google.com/books?vid=ISBN' + codigos[0] + '&hl=es';
+export async function googleLibros(codigos, signal, corto = false) {
+  const url = corto ? 'https://books.google.com.ar/books?vid=ISBN' + codigos[1] + '&hl=es'
+    : 'https://books.google.com/books?vid=ISBN' + codigos[0] + '&hl=es';
   return deGoogle(await consultar(url, signal, true), codigos);
 }
 

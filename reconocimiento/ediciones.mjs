@@ -63,13 +63,31 @@ async function corroborarGenero(base, signal) {
   base.generoCorroborado = true;
 }
 
+// Open Library entrega algunas tapas a través de Internet Archive. Permitir
+// solo esos saltos HTTPS, para la misma imagen y dentro del mismo plazo.
+async function descargarCubierta(id, signal) {
+  let url = new URL('https://covers.openlibrary.org/b/id/' + id + '-M.jpg?default=false');
+  for (let i = 0; i < 4; ++i) {
+    const res = await fetch(url, {signal, redirect: 'manual', credentials: 'omit'});
+    if (![301, 302, 303, 307, 308].includes(res.status)) return res;
+    const destino = res.headers.get('location');
+    await res.body?.cancel();
+    if (!destino) break;
+    const otro = new URL(destino, url);
+    const archivo = otro.searchParams.get('file') || otro.pathname.split('/').at(-1);
+    if (otro.protocol !== 'https:' || otro.port || otro.username || otro.password ||
+        !/^(?:[a-z0-9-]+\.)*archive\.org$/.test(otro.hostname) ||
+        archivo.replace(/^0+/, '') !== id + '-M.jpg') break;
+    url = otro;
+  }
+  throw new Error('cubierta-no-disponible');
+}
+
 // Solo una cubierta de la edición exacta puede suplir un autor ausente.
-// Construir la URL localmente y no seguir redirecciones ni enlaces de terceros.
 async function porCubierta(contexto, base, id, hasta) {
   if (!contexto.env?.AI || !/^\d{1,12}$/.test(id) || hasta - Date.now() < 2800) return;
-  const url = 'https://covers.openlibrary.org/b/id/' + id + '-M.jpg?default=false';
-  const res = await fetch(url, {redirect: 'error', credentials: 'omit',
-    signal: AbortSignal.any([contexto.request.signal, AbortSignal.timeout(Math.min(4000, hasta - Date.now()))])});
+  const res = await descargarCubierta(id,
+    AbortSignal.any([contexto.request.signal, AbortSignal.timeout(Math.min(6300, hasta - Date.now()))]));
   if (!res.ok || !res.headers.get('content-type')?.startsWith('image/jpeg')
       || Number(res.headers.get('content-length')) > 480 * 1024) return;
   const bytes = new Uint8Array(await res.arrayBuffer());

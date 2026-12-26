@@ -333,12 +333,19 @@ test('La lectura de una portada del catálogo requiere ISBN exacto, título comp
   const bytes = new Uint8Array([255,216,255,192,0,11,8,0,64,0,64,1,1,17,0,255,217]);
   const seguras = [];
   let cover = 'https://covers.openlibrary.org/b/id/12345-M.jpg';
+  let destino = 'https://archive.org/download/ejemplo/0000012345-M.jpg';
   stub(t, (url, init) => {
     if (url.hostname === 'openlibrary.org' && url.pathname === '/api/books') {
       return Response.json({['ISBN:'+id]:{title:'Antígona',identifiers:{isbn_10:['8439540124']},cover:{medium:cover}}});
     }
     if (url.hostname === 'covers.openlibrary.org') {
       seguras.push([url.href,init.redirect]);
+      return Response.redirect(destino);
+    }
+    if (url.hostname === 'archive.org') {
+      return Response.redirect('https://ia12.us.archive.org/view_archive.php?file=0000012345-M.jpg');
+    }
+    if (url.hostname === 'ia12.us.archive.org') {
       return new Response(bytes,{headers:{'Content-Type':'image/jpeg'}});
     }
     return new Response(null,{status:404});
@@ -349,13 +356,18 @@ test('La lectura de una portada del catálogo requiere ISBN exacto, título comp
   const [libro] = await edicion(ctx,id);
   assert.equal(libro.autor,'Sófocles');
   assert.equal(libro.autorDeCubierta,true);
-  assert.deepEqual(seguras[0],['https://covers.openlibrary.org/b/id/12345-M.jpg?default=false','error']);
+  assert.deepEqual(seguras[0],['https://covers.openlibrary.org/b/id/12345-M.jpg?default=false','manual']);
   lectura.seguro=false;
   assert.equal((await edicion(ctx,id))[0].autor,'');
   lectura.seguro=true;
   lectura.nombre='Electra';
   assert.equal((await edicion(ctx,id))[0].autor,'');
+  lectura.nombre='Antígona';
+  destino='https://archive.org/download/ejemplo/0000099999-M.jpg';
+  assert.equal((await edicion(ctx,id))[0].autor,'');
+  destino='https://archive.org.otro.invalid/0000012345-M.jpg';
+  assert.equal((await edicion(ctx,id))[0].autor,'');
   cover='https://otro.invalid/b/id/12345-M.jpg';
   assert.equal((await edicion(ctx,id))[0].autor,'');
-  assert.equal(seguras.length,3);
+  assert.equal(seguras.length,5);
 });
